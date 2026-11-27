@@ -36,7 +36,6 @@
     }, limit);
   }
 
-  // Reiniciar contador de inactividad con cualquier interacción real
   ["click", "keydown", "touchstart"].forEach(ev => {
     window.addEventListener(ev, resetIdleTimer, { passive: true });
   });
@@ -65,13 +64,23 @@
       throw new Error("Respuesta inválida del servidor API.");
     }
 
-    // Guardar token automáticamente al iniciar sesión
-    if (action === "verificarCredencialesSaaS" && data && data.success && data.token) {
+    // Guardar token en login directo o al completar MFA
+    if ((action === "verificarCredencialesSaaS" || action === "mfaSetupConfirm" || action === "mfaVerifyLogin") && data && data.success && data.token) {
       setToken(data.token);
       resetIdleTimer();
     }
 
-    // Si la sesión caducó en servidor, expulsar al login limpiamente
+    // Intercepción automática de Step-Up MFA (HTTP 428 / STEP_UP_REQUIRED)
+    if (data && data.code === "STEP_UP_REQUIRED" && action !== "mfaVerifyStepUp") {
+      if (window.BingoMfa && typeof window.BingoMfa.promptStepUp === "function") {
+        const verified = await window.BingoMfa.promptStepUp(data.message);
+        if (verified) {
+          return apiCall(action, ...args);
+        }
+        return { success: false, cancelled: true, message: "Acción cancelada por el usuario." };
+      }
+    }
+
     if (data && data.code === "UNAUTHORIZED") {
       clearSession();
       if (typeof window.ejecutarCerrarSesion === "function") {

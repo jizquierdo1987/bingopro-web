@@ -7,6 +7,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="./config.js"></script>
     <script src="./api.js"></script>
+    <script src="./mfa-ui.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -2101,41 +2102,49 @@
         }
 
         async function intentarLogin() {
-  const orgInput = document.getElementById('login-org') ? document.getElementById('login-org').value.trim().toUpperCase() : '';
-  const user = document.getElementById('login-user').value.trim();
-  const pass = document.getElementById('login-pass').value.trim();
+            const orgInput = document.getElementById('login-org') ? document.getElementById('login-org').value.trim().toUpperCase() : '';
+            const user = document.getElementById('login-user').value.trim();
+            const pass = document.getElementById('login-pass').value.trim();
 
-  if (!user || !pass) return showT('Ingresa ID y Contraseña', true);
+            if (!user || !pass) return showT('Ingresa ID y Contraseña', true);
 
-  // Si no es el dueño (MASTER), exigimos el código de organización
-  if (user.toUpperCase() !== 'MASTER' && !orgInput) {
-    return showT('Ingresa el Código de tu Organización', true);
-  }
+            // Si no es el dueño (MASTER), exigimos el código de organización
+            if (user.toUpperCase() !== 'MASTER' && !orgInput) {
+                return showT('Ingresa el Código de tu Organización', true);
+            }
 
-  const btn = document.getElementById('btn-login');
-  const originalText = btn.innerHTML;
-  btn.innerHTML = '<span class="loader border-t-white"></span> Verificando...';
-  btn.disabled = true;
+            const btn = document.getElementById('btn-login');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<span class="loader border-t-white"></span> Verificando...';
+            btn.disabled = true;
 
-  try {
-    const res = await call('verificarCredencialesSaaS', orgInput, user, pass);
-    if (res.success) {
-      App.user = res.vendedor;
-      App.user.pin = pass;
-      App.esSuperAdmin = res.esSuperAdmin || false;
-      App.org = res.org || null; // Guarda { codigo, nombre, sheetId, jsonId, permisos }
-      iniciarApp();
-    } else {
-      showT(res.message, true);
-      btn.innerHTML = originalText;
-      btn.disabled = false;
-    }
-  } catch (e) {
-    showT('Error de conexión', true);
-    btn.innerHTML = originalText;
-    btn.disabled = false;
-  }
-}
+            try {
+                let res = await call('verificarCredencialesSaaS', orgInput, user, pass);
+                if (res && res.success && res.mfaRequired) {
+                    res = await window.BingoMfa.startLoginFlow(res);
+                    if (!res || !res.success) {
+                        btn.innerHTML = originalText;
+                        btn.disabled = false;
+                        return;
+                    }
+                }
+                if (res && res.success) {
+                    App.user = res.vendedor;
+                    App.user.pin = pass;
+                    App.esSuperAdmin = res.esSuperAdmin || false;
+                    App.org = res.org || null;
+                    iniciarApp();
+                } else {
+                    showT(res ? res.message : 'Error de acceso', true);
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                }
+            } catch (e) {
+                showT('Error de conexión', true);
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }
 
 function iniciarApp() {
   document.getElementById('v-login').style.display = 'none';
