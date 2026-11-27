@@ -1,0 +1,2089 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tablero Digital Broadcast - Bingo En Vivo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="./config.js"></script>
+    <script src="./api.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Montserrat:wght@700;800;900&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <style>
+        :root {
+            --bg-board: #F6F4EA;
+            --bg-board-pattern: rgba(215, 208, 188, 0.32);
+            --title-color: #E32B19;
+            --subtitle-color: #1A1A1A;
+            --tile-idle-bg: #DADBDA;
+            --tile-idle-border: #C7C9C7;
+            --tile-idle-text: #8C908E;
+            --tile-active-from: #F03822;
+            --tile-active-to: #BF1809;
+            --tile-active-text: #FFFFFF;
+            --tile-last-ring: #FACC15;
+            --ball-3d-main: #E62E1B;
+            --ball-3d-dark: #8F1105;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-board);
+            color: #1f2937;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+        }
+
+        .font-broadcast { font-family: 'Montserrat', sans-serif; }
+
+        .broadcast-bg {
+            background-color: var(--bg-board);
+            background-image: 
+                radial-gradient(circle at 6% 12%, transparent 55%, var(--bg-board-pattern) 56%, var(--bg-board-pattern) 58%, transparent 59%),
+                radial-gradient(circle at 6% 12%, transparent 35%, var(--bg-board-pattern) 36%, var(--bg-board-pattern) 38%, transparent 39%),
+                radial-gradient(circle at 82% 8%, transparent 45%, var(--bg-board-pattern) 46%, var(--bg-board-pattern) 48%, transparent 49%),
+                radial-gradient(circle at 82% 8%, transparent 25%, var(--bg-board-pattern) 26%, var(--bg-board-pattern) 28%, transparent 29%),
+                radial-gradient(circle at 92% 88%, transparent 50%, var(--bg-board-pattern) 51%, var(--bg-board-pattern) 53%, transparent 54%);
+        }
+
+        .bingo-tile {
+            background: linear-gradient(145deg, #E2E4E2 0%, var(--tile-idle-bg) 100%);
+            border: 1px solid var(--tile-idle-border);
+            color: var(--tile-idle-text);
+            box-shadow: inset 0 1px 1px rgba(255,255,255,0.8), 0 2px 4px rgba(0,0,0,0.06);
+            transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+            position: relative;
+        }
+        .bingo-tile:hover {
+            transform: translateY(-2px) scale(1.03);
+            border-color: var(--title-color);
+            color: #374151;
+            z-index: 10;
+        }
+        .bingo-tile.called {
+            background: linear-gradient(180deg, var(--tile-active-from) 0%, var(--tile-active-to) 100%);
+            color: var(--tile-active-text);
+            border-color: rgba(255, 255, 255, 0.25);
+            box-shadow: 0 4px 12px rgba(227, 43, 25, 0.42), inset 0 2px 3px rgba(255, 255, 255, 0.35);
+            transform: scale(1.02);
+            z-index: 5;
+        }
+        .bingo-tile.last-called {
+            outline: 3.5px solid var(--tile-last-ring);
+            outline-offset: 1px;
+            box-shadow: 0 0 22px rgba(250, 204, 21, 0.85), 0 4px 12px rgba(227, 43, 25, 0.6);
+            animation: pulseLastTile 1.4s infinite alternate;
+            z-index: 15;
+        }
+        @keyframes pulseLastTile {
+            0% { transform: scale(1.03); }
+            100% { transform: scale(1.1); }
+        }
+
+        .bingo-letter {
+            color: var(--title-color);
+            text-shadow: 2px 3px 6px rgba(0, 0, 0, 0.16);
+            line-height: 1;
+        }
+
+        .giant-ball-3d {
+            width: clamp(270px, 38vw, 450px);
+            height: clamp(270px, 38vw, 450px);
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 26%, #FF9E8A 0%, var(--tile-active-from) 26%, var(--tile-active-to) 68%, var(--ball-3d-dark) 100%);
+            box-shadow: 
+                0 30px 65px rgba(0, 0, 0, 0.55),
+                inset -18px -24px 40px rgba(0, 0, 0, 0.48),
+                inset 16px 20px 35px rgba(255, 255, 255, 0.42);
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: popBall3D 0.48s cubic-bezier(0.18, 1.4, 0.4, 1) forwards;
+        }
+        .giant-ball-3d::before {
+            content: '';
+            position: absolute;
+            top: 8%;
+            left: 14%;
+            width: 34%;
+            height: 20%;
+            border-radius: 50%;
+            background: radial-gradient(ellipse at center, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0) 75%);
+            transform: rotate(-28deg);
+            pointer-events: none;
+        }
+        .giant-ball-inner {
+            width: 56%;
+            height: 56%;
+            border-radius: 50%;
+            background: radial-gradient(circle at 50% 35%, #FFFFFF 0%, #F1F5F9 78%, #CBD5E1 100%);
+            border: 8px solid #334155;
+            box-shadow: inset 0 6px 14px rgba(0,0,0,0.22), 0 4px 12px rgba(0,0,0,0.35);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 8px;
+        }
+        @keyframes popBall3D {
+            0% { transform: scale(0.15) rotate(-25deg); opacity: 0; }
+            70% { transform: scale(1.06) rotate(3deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+
+        .broadcast-btn {
+            background: linear-gradient(180deg, #969997 0%, #7A7D7B 100%);
+            color: #FFFFFF;
+            border: 1px solid #686B69;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.28);
+            transition: all 0.15s ease;
+        }
+        .broadcast-btn:hover {
+            background: linear-gradient(180deg, #7D807E 0%, #5F6260 100%);
+            transform: translateY(-1px);
+        }
+        .broadcast-btn.active-btn {
+            background: linear-gradient(180deg, var(--tile-active-from) 0%, var(--tile-active-to) 100%);
+            border-color: #991B1B;
+        }
+
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.05); border-radius: 6px; }
+        ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.25); border-radius: 6px; }
+    </style>
+</head>
+<body class="broadcast-bg min-h-screen flex flex-col justify-between">
+
+    <!-- PANTALLA DE CARGA INICIAL SAAS -->
+    <div id="saasLoadingOverlay" class="fixed inset-0 z-[80] bg-neutral-950/90 backdrop-blur-sm flex flex-col items-center justify-center text-white gap-3">
+        <div class="w-12 h-12 border-4 border-white/20 border-t-red-500 rounded-full animate-spin"></div>
+        <div class="font-broadcast font-black text-lg tracking-wide">CONECTANDO TABLERO BROADCAST...</div>
+        <div id="saasLoadingSub" class="text-xs text-gray-300">Descargando cartones vendidos y físicos del sorteo</div>
+    </div>
+
+    <!-- CONTENEDOR PRINCIPAL 16:9 -->
+    <div id="broadcastStage" class="w-full min-h-screen flex flex-col justify-between p-2 sm:p-4 lg:px-6 lg:py-3 relative transition-all duration-300">
+
+        <!-- CABECERA -->
+        <header class="w-full grid grid-cols-12 items-center gap-2 sm:gap-4 mb-1 sm:mb-2">
+            <!-- Izquierda: Logo y Organización -->
+            <div class="col-span-12 sm:col-span-3 flex flex-col items-center sm:items-start justify-center">
+                <div class="relative group cursor-pointer flex flex-col items-center" onclick="openModal('configModal')" title="Clic para cambiar logo o título">
+                    <div id="eventLogoContainer" class="h-16 sm:h-20 lg:h-24 flex items-center justify-center">
+                        <div id="defaultEventSvg" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-red-600 text-white flex items-center justify-center text-3xl sm:text-4xl font-black shadow-md">
+                            🎱
+                        </div>
+                        <img id="customLogoImg" src="" alt="Logo Organización" class="hidden max-h-24 w-auto object-contain rounded drop-shadow-sm" onerror="this.classList.add('hidden'); document.getElementById('defaultEventSvg').classList.remove('hidden');">
+                    </div>
+                    <p id="eventSubtitleDisplay" class="text-center font-extrabold text-xs sm:text-sm lg:text-base tracking-tight leading-tight mt-0.5" style="color: var(--subtitle-color);">
+                        Sorteo Oficial En Vivo
+                    </p>
+                </div>
+            </div>
+
+            <!-- Centro: Título y Estado del Pool -->
+            <div class="col-span-12 sm:col-span-6 flex flex-col items-center justify-center text-center px-2">
+                <div class="inline-flex flex-wrap items-center justify-center gap-2 px-3 py-0.5 rounded-full bg-black/5 text-xs font-bold text-gray-700 mb-1">
+                    <span id="modeBadgeTop" class="px-2 py-0.5 rounded bg-red-600 text-white text-[11px] font-extrabold uppercase">BINGO 75 BOLAS</span>
+                    <span id="poolBadgeTop" class="text-[11px] font-semibold text-gray-700">
+                        <i class="fa-solid fa-check-circle text-emerald-600 mr-1"></i>Verificando: <strong>0</strong> cartones
+                    </span>
+                </div>
+                <h1 id="eventTitleDisplay" onclick="openModal('configModal')" class="font-broadcast font-black text-3xl sm:text-4xl lg:text-5xl xl:text-[52px] uppercase tracking-tight leading-[0.98] cursor-pointer hover:opacity-90 transition-opacity drop-shadow-sm" style="color: var(--title-color);">
+                    GRAN BINGO
+                </h1>
+            </div>
+
+            <!-- Derecha: Píldora Finalista + Mini Cartón de Figura -->
+            <div class="col-span-12 sm:col-span-3 flex flex-col items-center sm:items-end justify-center relative">
+                <div id="finalistFloatingPill" onclick="openModal('finalistsModal')" class="cursor-pointer mb-1.5 px-3.5 py-1.5 rounded-2xl bg-neutral-700/90 hover:bg-neutral-800 text-white shadow-lg backdrop-blur-sm border border-white/15 flex items-center gap-2.5 transition-all z-20 max-w-[260px]">
+                    <span id="finalistDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+                    <div class="flex flex-col text-left leading-none">
+                        <span id="finalistPillLabel" class="text-[11px] font-semibold text-gray-200">En espera de jugadas</span>
+                        <span id="finalistPillValue" class="text-sm sm:text-base font-black tracking-wide text-white hidden">--</span>
+                    </div>
+                </div>
+
+                <div class="bg-[#FAF8F0] border-2 border-gray-700 rounded-lg p-2 shadow-md w-48 sm:w-56 relative">
+                    <div class="flex items-center justify-between border-b border-gray-300 pb-1 mb-1">
+                        <div class="flex items-center gap-1">
+                            <span class="w-3.5 h-3.5 rounded-full bg-red-600 text-white flex items-center justify-center text-[8px] font-bold">▶</span>
+                            <span id="currentPatternNameTop" class="text-[10px] font-extrabold uppercase text-gray-800 truncate max-w-[115px]">Cartón Lleno</span>
+                        </div>
+                        <button onclick="openModal('patternsModal')" class="text-[10px] bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold px-1.5 py-0.5 rounded border border-amber-300 transition">
+                            <i class="fa-solid fa-pen-to-square"></i> Todas
+                        </button>
+                    </div>
+
+                    <div id="miniPatternContainer" onclick="openModal('patternsModal')" class="cursor-pointer"></div>
+                    <div id="activePatternsMiniTabs" class="mt-1 flex items-center justify-between gap-1 pt-1 border-t border-gray-200 text-[10px]"></div>
+
+                    <div class="mt-1 pt-1 border-t border-gray-300/80">
+                        <div class="text-[9px] font-extrabold uppercase text-gray-500 mb-0.5 flex items-center justify-between">
+                            <span>Verificando ahora:</span>
+                            <span class="text-[8px] text-red-600 font-bold">Clic activa/quita</span>
+                        </div>
+                        <div id="quickActivePatternsCheckboxes" class="flex flex-wrap gap-1 max-h-14 overflow-y-auto pr-0.5"></div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- CENTRO: TABLERO PRINCIPAL -->
+        <main class="flex-1 flex items-center justify-center w-full my-1">
+            <div id="mainBoardWrapper" class="w-full max-w-[1600px] mx-auto bg-white/30 backdrop-blur-[1px] p-2 sm:p-3 rounded-2xl border border-black/5 shadow-inner">
+                <div id="numbersBoardGrid" class="w-full flex flex-col gap-1.5 sm:gap-2"></div>
+            </div>
+        </main>
+
+        <!-- BARRA INFERIOR -->
+        <footer class="w-full max-w-[1600px] mx-auto mt-1 sm:mt-2 pt-1.5 border-t border-black/10 flex flex-wrap items-center justify-between gap-2">
+            
+            <div class="flex items-center gap-1.5 sm:gap-2 bg-white/60 px-2.5 py-1.5 rounded-xl border border-black/10 shadow-sm">
+                <button onclick="openModal('historyModal')" class="px-2.5 py-1 rounded-md bg-neutral-500 hover:bg-neutral-600 text-white font-extrabold text-[11px] sm:text-xs uppercase tracking-wider shadow-sm flex items-center gap-1">
+                    <i class="fa-solid fa-clock-rotate-left"></i> ÚLTIMOS 5:
+                </button>
+                <div id="lastFiveBallsContainer" class="flex items-center gap-1 sm:gap-1.5 min-h-[38px]">
+                    <span class="text-xs text-gray-400 italic px-2">Ninguna bola aún</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 bg-white/60 px-3 py-1.5 rounded-xl border border-black/10 shadow-sm">
+                <div class="flex items-center gap-1.5 pr-2 border-r border-gray-300">
+                    <span class="px-2.5 py-1 rounded-md bg-neutral-500 text-white font-extrabold text-[11px] sm:text-xs uppercase tracking-wider">JUGADAS</span>
+                    <span id="playedBallsCount" class="px-2.5 py-1 rounded-md bg-neutral-700 text-white font-black text-sm sm:text-base min-w-[54px] text-center shadow-inner">0 / 75</span>
+                </div>
+
+                <form id="quickManualForm" onsubmit="handleQuickManualSubmit(event)" class="flex items-center gap-1">
+                    <input id="quickBallInput" type="number" min="1" max="75" placeholder="# Bola" class="w-16 sm:w-20 px-2 py-1 text-sm font-bold rounded-md border border-gray-300 focus:outline-none focus:ring-2 focus:ring-red-500 text-center bg-white">
+                    <button type="submit" class="px-2.5 py-1 rounded-md bg-neutral-700 hover:bg-neutral-800 text-white text-xs font-bold transition"><i class="fa-solid fa-check"></i></button>
+                </form>
+
+                <div class="flex items-center gap-1 pl-2 border-l border-gray-300">
+                    <button id="btnDrawRandom" onclick="drawRandomBall()" class="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 active:scale-95 text-white font-extrabold text-xs uppercase tracking-wide shadow flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-dice"></i> Sacar Bola
+                    </button>
+                    <button id="btnAutoPlay" onclick="toggleAutoPlay()" class="px-2.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs uppercase shadow flex items-center gap-1 transition">
+                        <i id="autoPlayIcon" class="fa-solid fa-play"></i>
+                        <span id="autoPlayText" class="hidden md:inline">Auto</span>
+                    </button>
+                    <select id="autoSpeedSelect" onchange="updateAutoSpeed()" class="text-xs font-bold bg-white border border-gray-300 rounded-md px-1.5 py-1 text-gray-700">
+                        <option value="1500">1.5s</option>
+                        <option value="2500">2.5s</option>
+                        <option value="4000" selected>4s</option>
+                        <option value="6000">6s</option>
+                        <option value="8000">8s</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button id="btnVoiceToggleFooter" onclick="toggleVoiceCallDirect()" class="px-2.5 py-1.5 rounded-md text-xs font-extrabold flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white shadow transition">
+                    <i id="voiceToggleIconFooter" class="fa-solid fa-volume-high"></i>
+                    <span id="voiceToggleTextFooter">Voz: ON</span>
+                </button>
+                <button id="btnSfxToggleFooter" onclick="toggleSfxDirect()" class="broadcast-btn px-2 py-1.5 rounded-md text-xs font-bold flex items-center gap-1">
+                    <i id="sfxToggleIconFooter" class="fa-solid fa-bell text-amber-300"></i>
+                </button>
+                <button onclick="openModal('patternsModal')" class="broadcast-btn px-2.5 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5">
+                    <i class="fa-solid fa-table-cells text-amber-300"></i>
+                    <span>Figuras</span>
+                    <span id="activePatternsCountBadge" class="bg-black/30 px-1.5 py-0.2 rounded text-[10px]">1</span>
+                </button>
+                <button onclick="openModal('verifierModal')" class="broadcast-btn px-2.5 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5">
+                    <i class="fa-solid fa-magnifying-glass-check text-sky-300"></i>
+                    <span>Consultar</span>
+                </button>
+                <button id="btnWinnersFooter" onclick="openWinnerSplitView()" class="broadcast-btn px-2.5 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 relative">
+                    <i class="fa-solid fa-trophy text-yellow-300"></i>
+                    <span>Ganador</span>
+                    <span id="winnersCountBadge" class="hidden bg-yellow-400 text-black font-black px-1.5 rounded-full text-[10px] animate-bounce">0</span>
+                </button>
+                <button onclick="openModal('finalistsModal')" class="broadcast-btn px-2.5 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5">
+                    <i class="fa-solid fa-fire text-orange-300"></i>
+                    <span>Finalistas</span>
+                    <span id="finalistsCountBadge" class="bg-black/30 px-1.5 rounded text-[10px]">0</span>
+                </button>
+                <button onclick="openModal('configModal')" class="broadcast-btn px-2.5 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5">
+                    <i class="fa-solid fa-sliders text-emerald-300"></i>
+                    <span>Config</span>
+                </button>
+                <button onclick="undoLastBall()" class="broadcast-btn px-2.5 py-1.5 rounded-md text-xs font-bold flex items-center gap-1" title="Deshacer última bola">
+                    <i class="fa-solid fa-rotate-left"></i>
+                </button>
+                <button onclick="confirmResetBoard()" class="broadcast-btn px-2.5 py-1.5 rounded-md text-xs font-bold flex items-center gap-1 text-red-100 hover:text-white" title="Reiniciar tablero">
+                    <i class="fa-solid fa-broom"></i>
+                </button>
+            </div>
+        </footer>
+    </div>
+
+    <!-- ESFERA 3D GIGANTE EMERGENTE -->
+    <div id="giantBallOverlay" onclick="hideGiantBallPop()" class="fixed inset-0 z-50 pointer-events-none flex items-center justify-center hidden bg-black/15 backdrop-blur-[1px]">
+        <div class="giant-ball-3d pointer-events-auto cursor-pointer">
+            <div class="giant-ball-inner">
+                <span id="giantBallLetter" class="font-broadcast font-black text-3xl sm:text-5xl text-neutral-900 tracking-wider leading-none">B</span>
+                <div id="giantBallDivider" class="w-3/5 h-1 bg-neutral-400 my-1 sm:my-2 rounded-full"></div>
+                <span id="giantBallNumber" class="font-broadcast font-black text-6xl sm:text-8xl lg:text-9xl text-neutral-950 tracking-tighter leading-none">14</span>
+            </div>
+        </div>
+    </div>
+    <!-- OVERLAY DE CUENTA REGRESIVA PARA RECLAMO DE GANADOR (OBS / PROYECTOR) -->
+    <div id="claimTimerModal" class="fixed inset-0 z-50 bg-neutral-950/92 backdrop-blur-md hidden items-center justify-center p-4">
+        <div class="bg-gradient-to-b from-neutral-900 to-black border-2 border-amber-400/70 rounded-3xl max-w-2xl w-full p-6 sm:p-8 text-center text-white shadow-2xl space-y-5 relative">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs sm:text-sm font-black uppercase tracking-wider animate-pulse">
+                <i class="fa-solid fa-bell"></i> ¡ATENCIÓN! ¡POSIBLE BINGO EN JUEGO!
+            </div>
+
+            <div>
+                <p class="text-xs sm:text-sm text-gray-300 font-bold uppercase tracking-wider">Figura completada con la bola #<span id="claimBallNum" class="text-yellow-400 font-black">--</span></p>
+                <h2 id="claimPatternTitle" class="font-broadcast font-black text-2xl sm:text-4xl text-white mt-1 uppercase">FIGURA</h2>
+            </div>
+
+            <!-- Reloj Gigante de Cuenta Regresiva -->
+            <div class="bg-black/70 border-2 border-neutral-700 rounded-2xl py-5 px-4 shadow-inner">
+                <span class="text-[11px] uppercase tracking-widest text-gray-400 font-bold block mb-1">Tiempo restante para enviar evidencia</span>
+                <div id="claimCountdownDisplay" class="font-mono font-black text-6xl sm:text-8xl tracking-tight text-amber-400 leading-none">02:00</div>
+                <div id="claimExpiredBanner" class="hidden mt-2 text-red-400 font-black text-sm uppercase tracking-wider">
+                    ⏰ ¡TIEMPO FINALIZADO!
+                </div>
+            </div>
+
+            <!-- Instrucción y Número de WhatsApp -->
+            <div class="bg-emerald-950/60 border border-emerald-500/40 rounded-2xl p-4 space-y-1.5">
+                <p id="claimInstructionDisplay" class="text-sm sm:text-base text-emerald-100 font-semibold">
+                    Envía la palabra "BINGO" y la foto de tu cartón al WhatsApp:
+                </p>
+                <div id="claimWhatsappDisplay" class="font-broadcast font-black text-2xl sm:text-3xl text-emerald-400 flex items-center justify-center gap-2">
+                    <i class="fa-brands fa-whatsapp"></i> <span>--</span>
+                </div>
+            </div>
+
+            <!-- Controles del Organizador -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                <button type="button" onclick="openModal('verifierModal')" class="py-3 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs uppercase shadow-lg flex items-center justify-center gap-2 transition">
+                    <i class="fa-solid fa-magnifying-glass-check"></i> Verificar Cartón Recibido
+                </button>
+                <button type="button" onclick="revelarGanadoresDesdeReclamo()" class="py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-xs uppercase shadow-lg flex items-center justify-center gap-2 transition">
+                    <i class="fa-solid fa-eye"></i> Revelar Ganador(es)
+                </button>
+                <button type="button" onclick="cerrarFiguraSinRevelar()" class="py-3 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-extrabold text-xs uppercase shadow-lg flex items-center justify-center gap-2 transition">
+                    <i class="fa-solid fa-forward-step"></i> Cerrar Figura y Seguir
+                </button>
+            </div>
+
+            <!-- Botonera secundaria de control del reloj -->
+            <div class="flex items-center justify-center gap-2 text-xs text-gray-400 pt-1 border-t border-neutral-800">
+                <button type="button" onclick="togglePauseClaimTimer()" id="btnPauseClaim" class="px-3 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-200 font-bold">
+                    <i class="fa-solid fa-pause mr-1"></i> Pausar
+                </button>
+                <button type="button" onclick="addClaimSeconds(30)" class="px-3 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-200 font-bold">
+                    +30 seg
+                </button>
+                <button type="button" onclick="closeClaimTimerModal()" class="px-3 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-300 font-bold">
+                    Minimizar (Ver Tablero)
+                </button>
+            </div>
+        </div>
+    </div>
+    <!-- VISTA SPLIT-SCREEN DE GANADOR EN VIVO -->
+    <div id="winnerSplitModal" class="fixed inset-0 z-50 bg-neutral-950 text-white hidden flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
+        <div class="w-full lg:w-[40%] xl:w-[36%] bg-black border-r border-neutral-800 p-4 sm:p-6 flex flex-col items-center justify-between min-h-full">
+            <div class="w-full flex flex-col items-center">
+                <div class="flex items-center justify-between w-full mb-2">
+                    <span class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5">
+                        <i class="fa-solid fa-trophy"></i> ¡Ganador con Bola #<span id="winnerLastBallBadge">--</span>!
+                    </span>
+                    <button onclick="closeWinnerSplitView()" class="text-gray-400 hover:text-white text-sm font-bold px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 transition">
+                        <i class="fa-solid fa-xmark mr-1"></i> Cerrar
+                    </button>
+                </div>
+
+                <div id="winningCardsTabs" class="w-full flex flex-wrap items-center justify-center gap-2 my-1 max-h-20 overflow-y-auto p-1"></div>
+
+                <h2 id="winnerCardHeaderTitle" class="font-broadcast font-black text-3xl sm:text-4xl lg:text-5xl text-white tracking-tight my-1">CARTÓN 0000</h2>
+                <p id="winnerBuyerInfo" class="text-xs sm:text-sm text-emerald-400 font-semibold mb-2 text-center"></p>
+            </div>
+
+            <div class="w-full max-w-[400px] bg-[#FAF7EE] text-gray-900 rounded-xl p-3 sm:p-4 shadow-2xl border-4 border-white/90">
+                <div class="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-gray-300">
+                    <div class="leading-tight">
+                        <div id="winnerCardEventTitle" class="font-extrabold text-xs uppercase text-red-600">GRAN BINGO</div>
+                        <div id="winnerCardPatternLabel" class="text-[11px] font-bold text-gray-700 bg-yellow-200 px-2 py-0.5 rounded mt-0.5 inline-block">Figura</div>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[10px] text-gray-500 font-bold block uppercase">Cartón N°</span>
+                        <span id="winnerCardSerialBox" class="px-2.5 py-0.5 bg-white border-2 border-gray-800 rounded font-mono font-black text-sm text-gray-900 inline-block">0000</span>
+                    </div>
+                </div>
+                <div id="winnerGraphicCardGrid" class="w-full"></div>
+            </div>
+
+            <div class="w-full flex flex-col items-center mt-3 gap-2">
+                <div class="flex items-center gap-2 text-amber-400 font-broadcast font-black text-lg sm:text-xl tracking-wide uppercase">
+                    <i class="fa-solid fa-check text-2xl"></i>
+                    <span id="winnerCompletedFigureText">COMPLETÓ LA FIGURA</span>
+                </div>
+                <div class="flex flex-wrap items-center justify-center gap-2 w-full">
+                    <button onclick="markWinningPatternAsCompleted()" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wide shadow-lg flex items-center justify-center gap-2 transition">
+                        <i class="fa-solid fa-square-check"></i> Desmarcar Figura y Continuar
+                    </button>
+                    <button onclick="closeWinnerSplitView()" class="py-2.5 px-4 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-gray-200 font-bold text-xs sm:text-sm transition">
+                        Volver
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="w-full lg:w-[60%] xl:w-[64%] bg-neutral-950 p-3 sm:p-6 flex flex-col justify-between">
+            <div class="flex items-center justify-between px-2 mb-2">
+                <div class="flex items-center gap-3">
+                    <span class="px-3 py-1 rounded-lg bg-red-600 text-white font-black text-xs uppercase tracking-wider animate-pulse">● EN VIVO - VERIFICACIÓN OFICIAL</span>
+                    <span id="splitViewClock" class="font-mono text-xl sm:text-2xl font-bold text-gray-300"></span>
+                </div>
+                <div class="bg-neutral-800 border border-neutral-700 px-4 py-1.5 rounded-2xl flex items-center gap-2.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                    <div class="text-right leading-tight">
+                        <span class="text-[11px] text-gray-300 font-semibold block">Cartón ganador</span>
+                        <span id="splitTopRightCardNum" class="text-lg font-black text-white">0000</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex-1 flex items-center justify-center">
+                <div class="w-full broadcast-bg rounded-xl p-3 sm:p-5 shadow-2xl border-2 border-neutral-800 text-gray-900">
+                    <div class="flex items-center justify-between mb-3">
+                        <div>
+                            <h3 id="splitBoardTitle" class="font-broadcast font-black text-xl sm:text-2xl uppercase" style="color: var(--title-color);">GRAN BINGO</h3>
+                            <p id="splitBoardSubtitle" class="text-xs font-bold text-gray-700">Tablero de Control Oficial</p>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs font-bold text-gray-600 block">ÚLTIMA BOLA CANTADA:</span>
+                            <span id="splitLastBallBig" class="inline-block px-3 py-0.5 rounded bg-red-600 text-white font-black text-lg">--</span>
+                        </div>
+                    </div>
+                    <div id="splitMirrorBoardGrid" class="w-full flex flex-col gap-1.5"></div>
+                </div>
+            </div>
+
+            <div class="mt-3 flex flex-wrap items-center justify-between text-xs text-gray-400 px-2 gap-2">
+                <div class="flex items-center gap-4">
+                    <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-emerald-500 inline-block"></span> Aciertos de figura</span>
+                    <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-yellow-400 border border-white inline-block"></span> Última bola</span>
+                    <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-gray-300 inline-block"></span> Otros aciertos</span>
+                </div>
+                <span class="text-emerald-400 font-bold">✓ Verificado en tiempo real</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 1: FIGURAS Y DISEÑADOR 5x5 -->
+    <div id="patternsModal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-gray-200">
+            <div class="px-6 py-4 bg-neutral-900 text-white flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-extrabold flex items-center gap-2"><i class="fa-solid fa-shapes text-amber-400"></i> Formas y Figuras en Juego</h3>
+                    <p class="text-xs text-gray-300">Activa una o varias figuras simultáneas. Las figuras completadas se desmarcan para seguir jugando.</p>
+                </div>
+                <button onclick="closeModal('patternsModal')" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-6 flex-1">
+                <div id="patterns75Section">
+                    <div id="patterns75CatalogGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+                    <div class="mt-6 bg-amber-50/70 border border-amber-200 rounded-xl p-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <h4 class="font-extrabold text-sm text-amber-900">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i> Crear y Guardar Nueva Figura en la Nube (5x5)
+                            </h4>
+                            <span class="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+                                ☁️ Se guarda para todos los sorteos de tu organización
+                            </span>
+                        </div>
+
+                        <!-- Atajos rápidos: Formas populares + Alfabeto A-Z -->
+                        <div class="mb-3 space-y-1.5">
+                            <div class="flex flex-wrap items-center gap-1 text-[10px]">
+                                <span class="font-extrabold text-amber-900 mr-1">Formas rápidas:</span>
+                                <button type="button" onclick="cargarPlantillaBuilder('cruz')" class="px-2 py-0.5 bg-white hover:bg-amber-200 border border-amber-300 rounded font-bold">➕ Cruz</button>
+                                <button type="button" onclick="cargarPlantillaBuilder('rombo')" class="px-2 py-0.5 bg-white hover:bg-amber-200 border border-amber-300 rounded font-bold">💎 Rombo</button>
+                                <button type="button" onclick="cargarPlantillaBuilder('corazon')" class="px-2 py-0.5 bg-white hover:bg-amber-200 border border-amber-300 rounded font-bold">❤️ Corazón</button>
+                                <button type="button" onclick="cargarPlantillaBuilder('reloj')" class="px-2 py-0.5 bg-white hover:bg-amber-200 border border-amber-300 rounded font-bold">⏳ Reloj Arena</button>
+                                <button type="button" onclick="cargarPlantillaBuilder('flecha')" class="px-2 py-0.5 bg-white hover:bg-amber-200 border border-amber-300 rounded font-bold">⬆️ Flecha</button>
+                                <button type="button" onclick="cargarPlantillaBuilder('escalera')" class="px-2 py-0.5 bg-white hover:bg-amber-200 border border-amber-300 rounded font-bold">📶 Escalera</button>
+                            </div>
+                            <div id="alphabetPresetsBar" class="flex flex-wrap items-center gap-1 text-[10px]">
+                                <span class="font-extrabold text-amber-900 mr-1">Letras A-Z:</span>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row items-center gap-5">
+                            <div id="customPatternBuilderGrid" class="grid grid-cols-5 gap-1.5 bg-white p-2.5 rounded-lg border-2 border-gray-800 shadow-sm w-44 shrink-0"></div>
+                            <div class="flex-1 space-y-2.5 w-full">
+                                <p class="text-xs text-gray-600">Elige una letra o forma rápida arriba, o toca las casillas del mini-cartón para dibujar cualquier figura personalizada.</p>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <input id="customPatternNameInput" type="text" placeholder="Nombre (Ej: Letra M, Corazón...)" class="px-3 py-2 text-sm font-bold border border-gray-300 rounded-lg bg-white">
+                                    <input id="customPatternPrizeInput" type="text" placeholder="Premio opcional (Ej: $200, TV)" class="px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white">
+                                </div>
+                                <div class="flex flex-wrap gap-2">
+                                    <button onclick="saveCustomPattern()" id="btnSaveCustomPat" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs uppercase rounded-lg shadow flex items-center gap-1.5">
+                                        <i class="fa-solid fa-cloud-arrow-up"></i> Guardar y Activar Figura
+                                    </button>
+                                    <button onclick="clearCustomBuilder()" class="px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold text-xs rounded-lg">
+                                        Limpiar Cuadrícula
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div id="patterns90Section" class="hidden">
+                    <div id="patterns90CatalogGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
+                </div>
+            </div>
+
+            <div class="px-6 py-3 bg-gray-100 border-t flex items-center justify-between">
+                <span id="patternsModalFooterInfo" class="text-xs font-bold text-gray-700">1 figura activa</span>
+                <button onclick="closeModal('patternsModal')" class="px-5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold text-xs uppercase shadow">Listo</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: CONFIGURACIÓN SAAS, SORTEO ACTIVO Y TEMAS OBS -->
+    <div id="configModal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-neutral-900 text-white flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-extrabold flex items-center gap-2"><i class="fa-solid fa-gears text-emerald-400"></i> Configuración del Tablero Broadcast</h3>
+                    <p class="text-xs text-gray-300">Sincronizado automáticamente con tu organización en Bingo App</p>
+                </div>
+                <button onclick="closeModal('configModal')" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div class="p-6 overflow-y-auto grid grid-cols-1 lg:grid-cols-2 gap-5 flex-1">
+                <!-- Columna 1: Sorteo SaaS y Branding -->
+                <div class="space-y-4">
+                    <div class="bg-emerald-50 p-4 rounded-xl border border-emerald-200 space-y-2.5">
+                        <label class="block text-xs font-extrabold uppercase text-emerald-950"><i class="fa-solid fa-cloud text-emerald-600 mr-1"></i> Sorteo Conectado (Online + Físicos)</label>
+                        <div class="flex gap-2">
+                            <select id="saasDrawSelect" class="flex-1 px-3 py-2 text-xs font-bold border border-emerald-300 rounded-lg bg-white"></select>
+                            <button onclick="recargarSorteoDesdeSelect()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow">
+                                <i class="fa-solid fa-rotate mr-1"></i> Cargar
+                            </button>
+                        </div>
+                        <div class="pt-1">
+                            <label class="block text-[10px] font-bold text-emerald-900 mb-1">🛡️ Protección de Datos en Pantalla (En Vivo)</label>
+                            <select id="selectPrivacyMode" onchange="syncPrivacyMode()" class="w-full px-2.5 py-1.5 text-xs font-bold border border-emerald-300 rounded-lg bg-white text-gray-800">
+                                <option value="masked" selected>🛡️ Enmascarado (Ej: Pe**** Sa**** • ******515)</option>
+                                <option value="hidden">🔒 Oculto Total (Solo "Participante Verificado")</option>
+                                <option value="full">👁️ Visible Completo (Solo uso privado/interno)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-3">
+                        <label class="block text-xs font-extrabold uppercase text-gray-700">Identidad Visual del Evento</label>
+                        <div>
+                            <span class="text-[11px] font-bold text-gray-600 block mb-1">Título Principal:</span>
+                            <textarea id="inputEventTitle" rows="2" oninput="updateBrandingLive()" class="w-full px-3 py-1.5 text-sm font-bold border border-gray-300 rounded-lg">GRAN BINGO</textarea>
+                        </div>
+                        <div>
+                            <span class="text-[11px] font-bold text-gray-600 block mb-1">Subtítulo (Debajo del logo):</span>
+                            <input id="inputEventSubtitle" type="text" value="Sorteo Oficial En Vivo" oninput="updateBrandingLive()" class="w-full px-3 py-1.5 text-sm font-semibold border border-gray-300 rounded-lg">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label class="cursor-pointer px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5">
+                                <i class="fa-solid fa-image"></i> Cambiar Logo Local
+                                <input type="file" accept="image/*" onchange="handleLogoUpload(event)" class="hidden">
+                            </label>
+                            <button onclick="resetDefaultLogo()" class="px-2.5 py-1.5 text-xs bg-gray-200 hover:bg-gray-300 rounded-lg font-bold text-gray-700">Reset</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Columna 2: Colores OBS y Opciones -->
+                <div class="space-y-4">
+                    <div class="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-3">
+                        <label class="block text-xs font-extrabold uppercase text-gray-700">Colores y Temas para OBS / Proyector</label>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button onclick="applyColorTheme('donativo')" class="p-2 rounded-lg border border-gray-300 bg-[#F6F4EA] text-red-600 font-extrabold text-xs shadow-sm">🔴 Clásico Rojo</button>
+                            <button onclick="applyColorTheme('royal')" class="p-2 rounded-lg border border-blue-300 bg-[#EFF6FF] text-blue-700 font-extrabold text-xs shadow-sm">🔵 Azul Real</button>
+                            <button onclick="applyColorTheme('casino')" class="p-2 rounded-lg border border-neutral-700 bg-neutral-900 text-amber-400 font-extrabold text-xs shadow-sm">🌙 Oscuro VIP</button>
+                            <button onclick="applyColorTheme('emerald')" class="p-2 rounded-lg border border-emerald-300 bg-[#ECFDF5] text-emerald-800 font-extrabold text-xs shadow-sm">🟢 Esmeralda</button>
+                        </div>
+                        <!-- PROTOCOLO OPCIONAL DE RECLAMO / CUENTA REGRESIVA EN VIVO -->
+                        <div class="bg-amber-50 p-4 rounded-xl border border-amber-300 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <label class="text-xs font-extrabold uppercase text-amber-950">
+                                    <i class="fa-solid fa-hourglass-half text-amber-600 mr-1"></i> Temporizador de Reclamo (Opcional)
+                                </label>
+                                <input id="chkClaimTimer" type="checkbox" onchange="syncClaimConfig()" class="w-4 h-4 accent-amber-600 rounded cursor-pointer">
+                            </div>
+                            <p class="text-[11px] text-amber-800 leading-snug">
+                                Al detectar ganador, muestra un reloj en cuenta regresiva para recibir la evidencia por WhatsApp antes de revelar o continuar.
+                            </p>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div>
+                                    <span class="text-[10px] font-bold text-amber-900 block">Minutos</span>
+                                    <input id="inputClaimMinutes" type="number" min="0.5" max="15" step="0.5" value="2" oninput="syncClaimConfig()" class="w-full px-2 py-1.5 text-xs font-black text-center border border-amber-300 rounded-lg bg-white">
+                                </div>
+                                <div class="col-span-2">
+                                    <span class="text-[10px] font-bold text-amber-900 block">WhatsApp de Reclamo</span>
+                                    <input id="inputClaimWhatsapp" type="text" placeholder="Ej: +593 984 885 933" oninput="syncClaimConfig()" class="w-full px-2.5 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white">
+                                </div>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-bold text-amber-900 block">Instrucción en Pantalla</span>
+                                <input id="inputClaimInstruction" type="text" value='Envía la palabra "BINGO" y la foto de tu cartón al WhatsApp:' oninput="syncClaimConfig()" class="w-full px-2.5 py-1.5 text-xs border border-amber-300 rounded-lg bg-white">
+                            </div>
+                            <label class="flex items-center justify-between text-xs font-bold text-amber-950 cursor-pointer pt-1">
+                                <span>Ocultar N° de ganadores (Modo Suspenso)</span>
+                                <input id="chkHideWinnersSecret" type="checkbox" checked onchange="syncClaimConfig()" class="w-4 h-4 accent-amber-600 rounded">
+                            </label>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 pt-1">
+                            <div>
+                                <span class="text-[10px] font-bold text-gray-600 block">Fondo</span>
+                                <input id="pickerBgColor" type="color" value="#F6F4EA" oninput="applyCustomColors()" class="w-full h-8 rounded cursor-pointer border">
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-bold text-gray-600 block">Resalte Bola</span>
+                                <input id="pickerHighlightColor" type="color" value="#E62E1B" oninput="applyCustomColors()" class="w-full h-8 rounded cursor-pointer border">
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-bold text-gray-600 block">Título</span>
+                                <input id="pickerTitleColor" type="color" value="#E32B19" oninput="applyCustomColors()" class="w-full h-8 rounded cursor-pointer border">
+                            </div>
+                        </div>
+
+                        <div class="pt-2 border-t border-gray-200 space-y-2">
+                            <label class="flex items-center justify-between text-xs font-bold text-gray-700 cursor-pointer">
+                                <span>Mostrar Bola 3D Gigante al cantar</span>
+                                <input id="chkShowGiantBall" type="checkbox" checked class="w-4 h-4 accent-red-600 rounded">
+                            </label>
+                            <label class="flex items-center justify-between text-xs font-bold text-gray-700 cursor-pointer">
+                                <span>Locución por Voz (Idioma de la Org.)</span>
+                                <input id="chkVoiceCall" type="checkbox" checked onchange="syncVoiceUiState(this.checked)" class="w-4 h-4 accent-red-600 rounded">
+                            </label>
+                            <label class="flex items-center justify-between text-xs font-bold text-gray-700 cursor-pointer">
+                                <span>Efectos de Sonido y Fanfarria</span>
+                                <input id="chkSoundEffects" type="checkbox" checked onchange="syncSfxUiState(this.checked)" class="w-4 h-4 accent-red-600 rounded">
+                            </label>
+                            <label class="flex items-center justify-between text-xs font-bold text-gray-700 cursor-pointer">
+                                <span>Abrir Split-Screen al detectar Ganador</span>
+                                <input id="chkAutoOpenWinner" type="checkbox" checked class="w-4 h-4 accent-red-600 rounded">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-3 bg-gray-100 border-t flex items-center justify-between">
+                <button onclick="descargarActaBroadcast()" class="px-4 py-2 rounded-lg bg-neutral-800 hover:bg-neutral-900 text-white font-bold text-xs flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-lines"></i> Descargar Acta (.TXT)
+                </button>
+                <button onclick="closeModal('configModal')" class="px-6 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase shadow">Volver al Juego</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: CONSULTAR CARTÓN INDIVIDUAL -->
+    <div id="verifierModal" class="fixed inset-0 z-[62] bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-neutral-900 text-white flex items-center justify-between">
+                <h3 class="text-base font-extrabold flex items-center gap-2"><i class="fa-solid fa-magnifying-glass-check text-sky-400"></i> Consultar Cartón</h3>
+                <button onclick="closeModal('verifierModal')" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-6 space-y-4">
+                <form onsubmit="handleManualCardSearch(event)" class="flex gap-2">
+                    <input id="searchCardInput" type="number" min="1" placeholder="Ingresa el # de cartón..." class="flex-1 px-3.5 py-2 border border-gray-300 rounded-xl font-bold text-sm">
+                    <button type="submit" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs uppercase rounded-xl shadow">Buscar</button>
+                </form>
+                <div id="manualSearchResultContainer" class="min-h-[220px] flex flex-col items-center justify-center bg-gray-50 rounded-xl p-4 border border-gray-200">
+                    <p class="text-xs text-gray-400">Escribe el número de cualquier cartón en juego para ver sus aciertos.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 4: FINALISTAS -->
+    <div id="finalistsModal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-neutral-900 text-white flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-extrabold flex items-center gap-2"><i class="fa-solid fa-fire text-orange-400"></i> Cartones Finalistas (A 1 bola de ganar)</h3>
+                </div>
+                <button onclick="closeModal('finalistsModal')" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="finalistsListContainer" class="p-6 overflow-y-auto flex-1 space-y-2"></div>
+        </div>
+    </div>
+
+    <!-- MODAL 5: HISTORIAL Y ACTA -->
+    <div id="historyModal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-xl w-full max-h-[80vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-neutral-900 text-white flex items-center justify-between">
+                <h3 class="text-base font-extrabold flex items-center gap-2"><i class="fa-solid fa-list-ol text-amber-400"></i> Historial de Bolas Cantadas</h3>
+                <div class="flex items-center gap-2">
+                    <button onclick="descargarActaBroadcast()" class="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">📄 Acta TXT</button>
+                    <button onclick="closeModal('historyModal')" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+            </div>
+            <div id="historyBallsGrid" class="p-6 overflow-y-auto flex flex-wrap gap-2"></div>
+        </div>
+    </div>
+
+    <!-- DIÁLOGO DE CONFIRMACIÓN -->
+    <div id="confirmDialogModal" class="fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl text-center space-y-4">
+            <div class="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto text-xl"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            <h4 id="confirmDialogTitle" class="text-lg font-extrabold text-gray-900">¿Reiniciar el Tablero?</h4>
+            <p id="confirmDialogMessage" class="text-xs text-gray-600">Se borrarán las bolas cantadas y el respaldo local de esta partida.</p>
+            <div class="flex items-center justify-center gap-3 pt-2">
+                <button onclick="closeConfirmDialog()" class="px-4 py-2 rounded-xl bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold text-xs">Cancelar</button>
+                <button onclick="executeConfirmDialog()" class="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs uppercase shadow">Sí, Reiniciar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST -->
+    <div id="toastNotification" class="fixed bottom-16 right-5 z-[70] bg-neutral-900 text-white px-4 py-2.5 rounded-xl shadow-2xl border border-white/15 text-xs font-bold flex items-center gap-2.5 opacity-0 pointer-events-none transition-all duration-300">
+        <i class="fa-solid fa-circle-info text-amber-400"></i>
+        <span id="toastMessageText">Listo</span>
+    </div>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const INIT_ORG_CODE = urlParams.get('org') || '';
+        const INIT_FECHA_SORTEO = urlParams.get('fecha') || '';
+
+        const VOICE_I18N = {
+            es: { lang: 'es-EC', ballWord: 'Número', bingoCall: (c) => `¡Bingo! ¡Tenemos ganador! Cartón número ${c}` },
+            en: { lang: 'en-US', ballWord: 'Number', bingoCall: (c) => `Bingo! We have a winner! Card number ${c}` },
+            pt: { lang: 'pt-BR', ballWord: 'Número', bingoCall: (c) => `Bingo! Temos vencedor! Cartela número ${c}` }
+        };
+
+        const state = {
+            claimTimerEnabled: false,
+            claimMinutes: 2,
+            claimWhatsapp: '',
+            claimInstruction: 'Envía la palabra "BINGO" y la foto de tu cartón al WhatsApp:',
+            hideWinnersSecret: true,
+            claimInterval: null,
+            claimSecondsLeft: 0,
+            claimPaused: false,
+            orgCode: INIT_ORG_CODE,
+            orgName: 'GRAN BINGO',
+            fechaActual: INIT_FECHA_SORTEO,
+            idioma: 'es',
+            mode: 75,
+            drawnBalls: [],
+            drawnSet: new Set(),
+            winnersHistoryLog: [],
+            autoPlayTimer: null,
+            autoPlayIntervalMs: 4000,
+            giantBallTimeout: null,
+            finalistTickerIndex: 0,
+            voiceEnabled: true,
+            sfxEnabled: true,
+            cards75: {},
+            cards90: {},
+            soldCardsMap: {},
+            patterns75: [
+                { id: 'carton_lleno_75', name: 'Cartón Lleno', active: true, completed: false, mask: [[1,1,1,1,1],[1,1,1,1,1],[1,1,0,1,1],[1,1,1,1,1],[1,1,1,1,1]] },
+                { id: 'any_1_line_75', name: '1 Línea (Cualquiera)', type: 'any_1_line_75', active: false, completed: false, mask: [[1,1,1,1,1],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]] },
+                { id: 'any_2_lines_75', name: '2 Líneas (Cualesquiera)', type: 'any_2_lines_75', active: false, completed: false, mask: [[1,1,1,1,1],[0,0,0,0,0],[1,1,0,1,1],[0,0,0,0,0],[0,0,0,0,0]] },
+                { id: 'any_3_lines_75', name: '3 Líneas (Cualesquiera)', type: 'any_3_lines_75', active: false, completed: false, mask: [[1,1,1,1,1],[0,0,0,0,0],[1,1,0,1,1],[0,0,0,0,0],[1,1,1,1,1]] },
+                { id: 'cuatro_esquinas', name: '4 Esquinas', active: false, completed: false, mask: [[1,0,0,0,1],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[1,0,0,0,1]] },
+                { id: 'letra_l', name: 'Letra L', active: false, completed: false, mask: [[1,0,0,0,0],[1,0,0,0,0],[1,0,0,0,0],[1,0,0,0,0],[1,1,1,1,1]] },
+                { id: 'letra_x', name: 'Letra X', active: false, completed: false, mask: [[1,0,0,0,1],[0,1,0,1,0],[0,0,0,0,0],[0,1,0,1,0],[1,0,0,0,1]] },
+                { id: 'letra_h', name: 'Letra H', active: false, completed: false, mask: [[1,0,0,0,1],[1,0,0,0,1],[1,1,0,1,1],[1,0,0,0,1],[1,0,0,0,1]] },
+                { id: 'letra_t', name: 'Letra T', active: false, completed: false, mask: [[1,1,1,1,1],[0,0,1,0,0],[0,0,0,0,0],[0,0,1,0,0],[0,0,1,0,0]] },
+                { id: 'marco_ext', name: 'Marco Exterior', active: false, completed: false, mask: [[1,1,1,1,1],[1,0,0,0,1],[1,0,0,0,1],[1,0,0,0,1],[1,1,1,1,1]] }
+            ],
+            patterns90: [
+                { id: 'linea_90_1', name: '1 Línea (Cualquier fila)', type: 'any_1_line', active: true, completed: false },
+                { id: 'linea_90_2', name: '2 Líneas', type: 'any_2_lines', active: false, completed: false },
+                { id: 'bingo_90_lleno', name: 'Cartón Lleno (15 N°)', type: 'full_house', active: true, completed: false },
+                { id: 'fila_1', name: 'Fila 1 Superior', type: 'row_0', active: false, completed: false },
+                { id: 'fila_2', name: 'Fila 2 Central', type: 'row_1', active: false, completed: false },
+                { id: 'fila_3', name: 'Fila 3 Inferior', type: 'row_2', active: false, completed: false }
+            ],
+            previewPatternIndex: 0,
+            customBuilderMask: [[1,0,0,0,1],[1,1,0,1,1],[1,0,0,0,1],[1,0,0,0,1],[1,0,0,0,1]],
+            currentWinners: [],
+            currentFinalists: [],
+            selectedWinnerIndex: 0
+        };
+
+        // =====================================================================
+        // 1. CONEXIÓN AUTOMÁTICA CON GOOGLE APPS SCRIPT + RESPALDO DE PARTIDA
+        // =====================================================================
+        function getBackupKey() {
+            return `bingoBroadcastState_${state.orgCode || 'DEF'}_${state.fechaActual || 'NONE'}`;
+        }
+
+        function saveSessionBackup() {
+            if (!state.fechaActual) return;
+            try {
+                localStorage.setItem(getBackupKey(), JSON.stringify({
+                    drawnBalls: state.drawnBalls,
+                    patterns75: state.patterns75,
+                    patterns90: state.patterns90,
+                    winnersHistoryLog: state.winnersHistoryLog,
+                    savedAt: Date.now()
+                }));
+            } catch (e) {}
+        }
+
+        function tryRestoreSessionBackup() {
+            if (!state.fechaActual) return false;
+            try {
+                const raw = localStorage.getItem(getBackupKey());
+                if (!raw) return false;
+                const saved = JSON.parse(raw);
+                if (saved && Array.isArray(saved.drawnBalls) && saved.drawnBalls.length > 0) {
+                    state.drawnBalls = saved.drawnBalls.map(Number);
+                    state.drawnSet = new Set(state.drawnBalls);
+                    if (Array.isArray(saved.patterns75)) state.patterns75 = saved.patterns75;
+                    if (Array.isArray(saved.patterns90)) state.patterns90 = saved.patterns90;
+                    if (Array.isArray(saved.winnersHistoryLog)) state.winnersHistoryLog = saved.winnersHistoryLog;
+                    return true;
+                }
+            } catch (e) {}
+            return false;
+        }
+
+        function clearSessionBackup() {
+            try { localStorage.removeItem(getBackupKey()); } catch (e) {}
+        }
+
+       function cargarSorteoDesdeSaaS(fechaSolicitada) {
+            const overlay = document.getElementById('saasLoadingOverlay');
+            const sub = document.getElementById('saasLoadingSub');
+            overlay.classList.remove('hidden');
+            sub.textContent = `Cargando sorteo ${fechaSolicitada || 'activo'}...`;
+
+            window.BingoApi.call('apiCargarPaqueteBroadcast', state.orgCode, fechaSolicitada)
+                .then(function(res) {
+                    overlay.classList.add('hidden');
+                    if (!res || !res.success) {
+                        showToast(res ? res.message : 'Error cargando sorteo');
+                        renderAllBroadcastUI();
+                        return;
+                    }
+
+                    state.orgName = (res.org && res.org.nombre) ? res.org.nombre : 'GRAN BINGO';
+                    state.idioma = (res.org && res.org.idioma) ? res.org.idioma : 'es';
+                    state.fechaActual = res.fechaActual || '';
+                    state.mode = String(res.modalidad) === '90' ? 90 : 75;
+
+                    // Identidad de la organización
+                    document.getElementById('inputEventTitle').value = state.orgName;
+                    document.getElementById('inputEventSubtitle').value = state.fechaActual ? `Sorteo: ${state.fechaActual}` : 'Sorteo Oficial En Vivo';
+                    updateBrandingLive();
+
+                    if (res.org && res.org.logoBase64) {
+                        const img = document.getElementById('customLogoImg');
+                        img.src = res.org.logoBase64;
+                        img.classList.remove('hidden');
+                        document.getElementById('defaultEventSvg').classList.add('hidden');
+                    }
+
+                    // Poblar selector de fechas en Config
+                    const sel = document.getElementById('saasDrawSelect');
+                    if (sel) {
+                        sel.innerHTML = '';
+                        (res.fechasDisponibles || []).forEach(f => {
+                            sel.innerHTML += `<option value="${f}" ${f === state.fechaActual ? 'selected' : ''}>${f}</option>`;
+                        });
+                    }
+
+                    // Cargar cartones en memoria
+                    state.cards75 = {};
+                    state.cards90 = {};
+                    state.soldCardsMap = {};
+                    (res.cartones || []).forEach(c => {
+                        const cid = String(c.id);
+                        if (state.mode === 90) state.cards90[cid] = c.rows;
+                        else state.cards75[cid] = c.rows;
+                        state.soldCardsMap[cid] = {
+                            cardId: cid,
+                            client: c.cliente || 'Participante',
+                            seller: c.vendedor || 'Organización',
+                            telMask: c.telMask || ''
+                        };
+                    });
+
+                    // Fusionar figuras personalizadas guardadas en la nube de esta organización
+                    if (Array.isArray(res.figurasCustom) && res.figurasCustom.length > 0) {
+                        state.patterns75 = state.patterns75.filter(p => !p.isCustom);
+                        res.figurasCustom.forEach(fc => {
+                            if (!state.patterns75.some(x => x.id === fc.id)) {
+                                state.patterns75.push(fc);
+                            }
+                        });
+                    }
+
+                    // Reiniciar estado en RAM y revisar si había partida en curso guardada
+                    stopAutoPlay();
+                    state.drawnBalls = [];
+                    state.drawnSet.clear();
+                    state.winnersHistoryLog = [];
+                    const recuperada = tryRestoreSessionBackup();
+
+                    actualizarBadgesModoYPool();
+                    renderAllBroadcastUI();
+                    evaluateAllCards(false);
+
+                    if (recuperada) {
+                        showToast(`♻️ Partida recuperada automáticamente (${state.drawnBalls.length} bolas cantadas)`);
+                    } else {
+                        showToast(`✅ ${(res.cartones || []).length} cartones listos (${state.mode} bolas)`);
+                    }
+                })
+                .catch(function(err) {
+                    overlay.classList.add('hidden');
+                    showToast('Error conectando con API: ' + (err.message || err));
+                    renderAllBroadcastUI();
+                });
+        }
+
+        function recargarSorteoDesdeSelect() {
+            const nuevaFecha = document.getElementById('saasDrawSelect').value;
+            if (!nuevaFecha) return;
+            closeModal('configModal');
+            cargarSorteoDesdeSaaS(nuevaFecha);
+        }
+
+        function actualizarBadgesModoYPool() {
+            const badge = document.getElementById('modeBadgeTop');
+            if (badge) {
+                badge.textContent = state.mode === 75 ? 'BINGO 75 BOLAS' : 'BINGO 90 BOLAS';
+                badge.className = state.mode === 75
+                    ? 'px-2 py-0.5 rounded bg-red-600 text-white text-[11px] font-extrabold uppercase'
+                    : 'px-2 py-0.5 rounded bg-indigo-600 text-white text-[11px] font-extrabold uppercase';
+            }
+            const quickInput = document.getElementById('quickBallInput');
+            if (quickInput) quickInput.max = state.mode;
+
+            document.getElementById('patterns75Section')?.classList.toggle('hidden', state.mode !== 75);
+            document.getElementById('patterns90Section')?.classList.toggle('hidden', state.mode !== 90);
+
+            const totalCards = Object.keys(state.mode === 75 ? state.cards75 : state.cards90).length;
+            const poolBadge = document.getElementById('poolBadgeTop');
+            if (poolBadge) {
+                poolBadge.innerHTML = `<i class="fa-solid fa-check-circle text-emerald-600 mr-1"></i>En juego: <strong>${totalCards}</strong> cartones (Online + Físicos)`;
+            }
+        }
+
+        function renderAllBroadcastUI() {
+            renderMainBoard();
+            renderTopRightMiniPattern();
+            renderBottomBarStats();
+            renderPatternsModalContent();
+        }
+
+        // =====================================================================
+        // 2. TABLERO PRINCIPAL Y MINIATURA DE FIGURAS
+        // =====================================================================
+        function getBingoLetterFor75(num) {
+            if (num <= 15) return 'B';
+            if (num <= 30) return 'I';
+            if (num <= 45) return 'N';
+            if (num <= 60) return 'G';
+            return 'O';
+        }
+
+        function isEmpty90(val) {
+            return val === null || val === undefined || val === '' || Number(val) === 0;
+        }
+
+        function renderMainBoard() {
+            const gridEl = document.getElementById('numbersBoardGrid');
+            if (!gridEl) return;
+            const lastBall = state.drawnBalls.length > 0 ? state.drawnBalls[state.drawnBalls.length - 1] : null;
+            let html = '';
+
+            if (state.mode === 75) {
+                const rows = [
+                    { letter: 'B', start: 1, end: 15 },
+                    { letter: 'I', start: 16, end: 30 },
+                    { letter: 'N', start: 31, end: 45 },
+                    { letter: 'G', start: 46, end: 60 },
+                    { letter: 'O', start: 61, end: 75 }
+                ];
+                rows.forEach(row => {
+                    html += `<div class="flex items-center gap-1.5 sm:gap-2.5">`;
+                    html += `<div class="bingo-letter font-broadcast font-black text-3xl sm:text-5xl lg:text-6xl w-8 sm:w-12 lg:w-14 text-center shrink-0">${row.letter}</div>`;
+                    html += `<div class="flex-1 grid gap-1 sm:gap-1.5" style="grid-template-columns: repeat(15, minmax(0, 1fr));">`;
+                    for (let n = row.start; n <= row.end; n++) {
+                        const isCalled = state.drawnSet.has(n);
+                        const isLast = (n === lastBall);
+                        html += `<button onclick="handleTileClick(${n})" class="bingo-tile h-10 sm:h-12 md:h-14 lg:h-16 rounded-lg font-broadcast font-black text-sm sm:text-xl md:text-2xl lg:text-3xl flex items-center justify-center cursor-pointer ${isCalled ? 'called' : ''} ${isLast ? 'last-called' : ''}">${n}</button>`;
+                    }
+                    html += `</div></div>`;
+                });
+            } else {
+                for (let r = 0; r < 6; r++) {
+                    const start = r * 15 + 1, end = start + 14;
+                    html += `<div class="flex items-center gap-1.5 sm:gap-2.5">`;
+                    html += `<div class="bingo-letter font-broadcast font-extrabold text-xs sm:text-base lg:text-lg w-10 sm:w-14 text-center bg-black/5 py-2 rounded-lg shrink-0">${start}-${end}</div>`;
+                    html += `<div class="flex-1 grid gap-1 sm:gap-1.5" style="grid-template-columns: repeat(15, minmax(0, 1fr));">`;
+                    for (let n = start; n <= end; n++) {
+                        const isCalled = state.drawnSet.has(n);
+                        const isLast = (n === lastBall);
+                        html += `<button onclick="handleTileClick(${n})" class="bingo-tile h-9 sm:h-11 md:h-12 lg:h-14 rounded-lg font-broadcast font-black text-xs sm:text-lg md:text-xl lg:text-2xl flex items-center justify-center cursor-pointer ${isCalled ? 'called' : ''} ${isLast ? 'last-called' : ''}">${n}</button>`;
+                    }
+                    html += `</div></div>`;
+                }
+            }
+
+            gridEl.innerHTML = html;
+            const mirrorEl = document.getElementById('splitMirrorBoardGrid');
+            if (mirrorEl) mirrorEl.innerHTML = html;
+        }
+
+        function getActivePatterns() {
+            const list = state.mode === 75 ? state.patterns75 : state.patterns90;
+            const active = list.filter(p => p.active && !p.completed);
+            if (active.length === 0 && list.length > 0) {
+                list[0].active = true; list[0].completed = false;
+                return [list[0]];
+            }
+            return active;
+        }
+
+        function renderTopRightMiniPattern() {
+            const activeList = getActivePatterns();
+            if (state.previewPatternIndex >= activeList.length) state.previewPatternIndex = 0;
+            const currentPattern = activeList[state.previewPatternIndex];
+            if (!currentPattern) return;
+
+            document.getElementById('currentPatternNameTop').textContent = currentPattern.name;
+            document.getElementById('activePatternsCountBadge').textContent = activeList.length;
+
+            const container = document.getElementById('miniPatternContainer');
+            if (state.mode === 75) {
+                let gridHtml = `<div class="grid grid-cols-5 text-center font-broadcast font-black text-xs sm:text-sm text-gray-900 leading-none mb-1"><span>B</span><span>I</span><span>N</span><span>G</span><span>O</span></div><div class="grid grid-cols-5 gap-1 bg-white p-1.5 rounded border border-gray-700">`;
+                for (let r = 0; r < 5; r++) {
+                    for (let c = 0; c < 5; c++) {
+                        if (r === 2 && c === 2) {
+                            gridHtml += `<div class="aspect-square rounded border border-gray-400 flex items-center justify-center bg-amber-50 text-[8px] font-black text-red-600">★</div>`;
+                        } else {
+                            const isMarked = currentPattern.mask[r][c] === 1;
+                            gridHtml += `<div class="aspect-square rounded border border-gray-500 flex items-center justify-center ${isMarked ? 'bg-red-50' : 'bg-white'}">${isMarked ? '<span class="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-red-600 text-white flex items-center justify-center text-[9px] font-black">✕</span>' : ''}</div>`;
+                        }
+                    }
+                }
+                gridHtml += `</div>`;
+                container.innerHTML = gridHtml;
+            } else {
+                let rowsH = [0, 1, 2];
+                if (currentPattern.type === 'row_0' || currentPattern.type === 'any_1_line') rowsH = [0];
+                if (currentPattern.type === 'row_1') rowsH = [1];
+                if (currentPattern.type === 'row_2') rowsH = [2];
+                if (currentPattern.type === 'any_2_lines') rowsH = [0, 1];
+                let grid90 = `<div class="flex flex-col gap-1 bg-white p-1.5 rounded border border-gray-700">`;
+                for (let r = 0; r < 3; r++) {
+                    grid90 += `<div class="grid grid-cols-9 gap-0.5">`;
+                    for (let c = 0; c < 9; c++) {
+                        const hasDot = rowsH.includes(r) && (r + c) % 2 === 0;
+                        grid90 += `<div class="h-3.5 rounded-[2px] border border-gray-400 flex items-center justify-center ${hasDot ? 'bg-red-600 text-white' : 'bg-gray-100'}">${hasDot ? '<span class="text-[7px] font-black">✕</span>' : ''}</div>`;
+                    }
+                    grid90 += `</div>`;
+                }
+                grid90 += `</div>`;
+                container.innerHTML = grid90;
+            }
+
+            const tabsEl = document.getElementById('activePatternsMiniTabs');
+            if (activeList.length > 1) {
+                tabsEl.innerHTML = `<button onclick="cyclePreviewPattern(-1)" class="px-1.5 py-0.5 bg-gray-200 rounded font-bold">◀</button><span class="font-bold text-gray-700">${state.previewPatternIndex + 1} / ${activeList.length}</span><button onclick="cyclePreviewPattern(1)" class="px-1.5 py-0.5 bg-gray-200 rounded font-bold">▶</button>`;
+            } else {
+                tabsEl.innerHTML = `<span class="text-gray-600 font-bold truncate">${currentPattern.name}</span><button onclick="openModal('patternsModal')" class="text-red-600 font-bold hover:underline">+ Crear</button>`;
+            }
+
+            const fullList = state.mode === 75 ? state.patterns75 : state.patterns90;
+            document.getElementById('quickActivePatternsCheckboxes').innerHTML = fullList.map(pat => {
+                const isChecked = pat.active && !pat.completed;
+                return `<button type="button" onclick="togglePatternSelection(${state.mode}, '${pat.id}')" class="px-1.5 py-0.5 rounded text-[9px] font-extrabold border transition flex items-center gap-1 ${isChecked ? 'bg-red-600 text-white border-red-700 shadow-sm' : pat.completed ? 'bg-emerald-100 text-emerald-800 border-emerald-300 line-through opacity-75' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-100'}"><i class="fa-solid ${isChecked ? 'fa-square-check' : pat.completed ? 'fa-trophy' : 'fa-square'} text-[8px]"></i><span class="truncate max-w-[90px]">${pat.name}</span></button>`;
+            }).join('');
+        }
+
+        function cyclePreviewPattern(delta) {
+            const activeList = getActivePatterns();
+            if (activeList.length <= 1) return;
+            state.previewPatternIndex = (state.previewPatternIndex + delta + activeList.length) % activeList.length;
+            renderTopRightMiniPattern();
+        }
+
+        const PRESET_SHAPES_5X5 = {
+            cruz:     { name: 'Cruz (+)',     mask: [[0,0,1,0,0],[0,0,1,0,0],[1,1,0,1,1],[0,0,1,0,0],[0,0,1,0,0]] },
+            rombo:    { name: 'Rombo',        mask: [[0,0,1,0,0],[0,1,0,1,0],[1,0,0,0,1],[0,1,0,1,0],[0,0,1,0,0]] },
+            corazon:  { name: 'Corazón',      mask: [[0,1,0,1,0],[1,0,1,0,1],[1,0,0,0,1],[0,1,0,1,0],[0,0,1,0,0]] },
+            reloj:    { name: 'Reloj Arena',  mask: [[1,1,1,1,1],[0,1,1,1,0],[0,0,0,0,0],[0,1,1,1,0],[1,1,1,1,1]] },
+            flecha:   { name: 'Flecha',       mask: [[0,0,1,0,0],[0,1,1,1,0],[1,0,0,0,1],[0,0,1,0,0],[0,0,1,0,0]] },
+            escalera: { name: 'Escalera',     mask: [[1,0,0,0,0],[1,1,0,0,0],[0,1,0,0,0],[0,0,1,1,0],[0,0,0,1,1]] }
+        };
+
+        const ALPHABET_5X5 = {
+            A: [[1,1,1,1,1],[1,0,0,0,1],[1,1,0,1,1],[1,0,0,0,1],[1,0,0,0,1]],
+            B: [[1,1,1,1,0],[1,0,0,0,1],[1,1,0,1,0],[1,0,0,0,1],[1,1,1,1,0]],
+            C: [[1,1,1,1,1],[1,0,0,0,0],[1,0,0,0,0],[1,0,0,0,0],[1,1,1,1,1]],
+            D: [[1,1,1,1,0],[1,0,0,0,1],[1,0,0,0,1],[1,0,0,0,1],[1,1,1,1,0]],
+            E: [[1,1,1,1,1],[1,0,0,0,0],[1,1,0,1,1],[1,0,0,0,0],[1,1,1,1,1]],
+            F: [[1,1,1,1,1],[1,0,0,0,0],[1,1,0,1,0],[1,0,0,0,0],[1,0,0,0,0]],
+            G: [[1,1,1,1,1],[1,0,0,0,0],[1,0,0,1,1],[1,0,0,0,1],[1,1,1,1,1]],
+            H: [[1,0,0,0,1],[1,0,0,0,1],[1,1,0,1,1],[1,0,0,0,1],[1,0,0,0,1]],
+            I: [[1,1,1,1,1],[0,0,1,0,0],[0,0,0,0,0],[0,0,1,0,0],[1,1,1,1,1]],
+            J: [[1,1,1,1,1],[0,0,1,0,0],[0,0,0,0,0],[1,0,1,0,0],[1,1,1,0,0]],
+            K: [[1,0,0,0,1],[1,0,0,1,0],[1,1,0,0,0],[1,0,0,1,0],[1,0,0,0,1]],
+            L: [[1,0,0,0,0],[1,0,0,0,0],[1,0,0,0,0],[1,0,0,0,0],[1,1,1,1,1]],
+            M: [[1,0,0,0,1],[1,1,0,1,1],[1,0,0,0,1],[1,0,0,0,1],[1,0,0,0,1]],
+            N: [[1,0,0,0,1],[1,1,0,0,1],[1,0,0,0,1],[1,0,0,1,1],[1,0,0,0,1]],
+            O: [[1,1,1,1,1],[1,0,0,0,1],[1,0,0,0,1],[1,0,0,0,1],[1,1,1,1,1]],
+            P: [[1,1,1,1,1],[1,0,0,0,1],[1,1,0,1,1],[1,0,0,0,0],[1,0,0,0,0]],
+            Q: [[1,1,1,1,0],[1,0,0,1,0],[1,0,0,1,0],[1,0,0,1,0],[1,1,1,1,1]],
+            R: [[1,1,1,1,0],[1,0,0,0,1],[1,1,0,1,0],[1,0,0,1,0],[1,0,0,0,1]],
+            S: [[1,1,1,1,1],[1,0,0,0,0],[1,1,0,1,1],[0,0,0,0,1],[1,1,1,1,1]],
+            T: [[1,1,1,1,1],[0,0,1,0,0],[0,0,0,0,0],[0,0,1,0,0],[0,0,1,0,0]],
+            U: [[1,0,0,0,1],[1,0,0,0,1],[1,0,0,0,1],[1,0,0,0,1],[1,1,1,1,1]],
+            V: [[1,0,0,0,1],[1,0,0,0,1],[1,0,0,0,1],[0,1,0,1,0],[0,0,1,0,0]],
+            W: [[1,0,0,0,1],[1,0,0,0,1],[1,0,0,0,1],[1,1,0,1,1],[1,0,0,0,1]],
+            X: [[1,0,0,0,1],[0,1,0,1,0],[0,0,0,0,0],[0,1,0,1,0],[1,0,0,0,1]],
+            Y: [[1,0,0,0,1],[0,1,0,1,0],[0,0,0,0,0],[0,0,1,0,0],[0,0,1,0,0]],
+            Z: [[1,1,1,1,1],[0,0,0,1,0],[0,0,0,0,0],[0,1,0,0,0],[1,1,1,1,1]]
+        };
+
+        function cargarPlantillaBuilder(key) {
+            if (PRESET_SHAPES_5X5[key]) {
+                state.customBuilderMask = PRESET_SHAPES_5X5[key].mask.map(r => [...r]);
+                document.getElementById('customPatternNameInput').value = PRESET_SHAPES_5X5[key].name;
+            } else if (ALPHABET_5X5[key]) {
+                state.customBuilderMask = ALPHABET_5X5[key].map(r => [...r]);
+                document.getElementById('customPatternNameInput').value = 'Letra ' + key;
+            }
+            renderCustomBuilderGrid();
+        }
+
+        function renderAlphabetPresetsBar() {
+            const bar = document.getElementById('alphabetPresetsBar');
+            if (!bar || bar.dataset.loaded === '1') return;
+            bar.dataset.loaded = '1';
+            Object.keys(ALPHABET_5X5).forEach(letter => {
+                bar.innerHTML += `<button type="button" onclick="cargarPlantillaBuilder('${letter}')" class="w-5 h-5 bg-white hover:bg-amber-200 border border-amber-300 rounded font-black text-amber-950">${letter}</button>`;
+            });
+        }
+
+        function sincronizarFigurasCustomEnNube() {
+            const soloCustom = state.patterns75.filter(p => p.isCustom).map(p => ({
+                id: p.id, name: p.name, prize: p.prize || '', mask: p.mask
+            }));
+            window.BingoApi.call('apiGuardarFigurasOrg', state.orgCode, soloCustom)
+            .then(r => showToast(r && r.success ? '☁️ Figuras guardadas en la nube' : (r ? r.message : 'Guardado localmente')))
+            .catch(() => showToast('Guardada localmente (inicia sesión en el panel para guardar en la nube)'));
+            }
+
+        function deleteCustomPattern(patternId, ev) {
+            if (ev) ev.stopPropagation();
+            state.patterns75 = state.patterns75.filter(p => p.id !== patternId);
+            if (state.patterns75.filter(p => p.active && !p.completed).length === 0 && state.patterns75.length > 0) {
+                state.patterns75[0].active = true;
+            }
+            saveSessionBackup();
+            sincronizarFigurasCustomEnNube();
+            renderPatternsModalContent();
+            renderTopRightMiniPattern();
+            evaluateAllCards(false);
+        }
+
+        function renderPatternsModalContent() {
+            renderAlphabetPresetsBar();
+            const grid75 = document.getElementById('patterns75CatalogGrid');
+            if (grid75) {
+                grid75.innerHTML = state.patterns75.map(pat => {
+                    const isSelected = pat.active && !pat.completed;
+                    const labelFull = pat.prize ? `${pat.name} (${pat.prize})` : pat.name;
+                    const delBtn = pat.isCustom
+                        ? `<button type="button" onclick="deleteCustomPattern('${pat.id}', event)" class="text-red-500 hover:text-red-700 px-1" title="Eliminar figura"><i class="fa-solid fa-trash-can text-[11px]"></i></button>`
+                        : '';
+                    return `<div onclick="togglePatternSelection(75, '${pat.id}')" class="cursor-pointer rounded-xl p-3 border-2 transition flex flex-col items-center justify-between ${isSelected ? 'border-red-600 bg-red-50/70 shadow-md' : pat.completed ? 'border-emerald-300 bg-emerald-50/40 opacity-75' : 'border-gray-200 bg-white'}">
+                        <div class="w-full flex items-center justify-between gap-1 mb-2">
+                            <span class="font-extrabold text-xs text-gray-800 truncate" title="${labelFull}">${labelFull}</span>
+                            <div class="flex items-center gap-1 shrink-0">
+                                ${delBtn}
+                                ${pat.completed ? '<span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-black">✓</span>' : `<input type="checkbox" ${isSelected ? 'checked' : ''} class="w-4 h-4 accent-red-600 pointer-events-none">`}
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-5 gap-1 w-24 bg-white p-1.5 rounded border border-gray-400">
+                            ${pat.mask.map((row, r) => row.map((val, c) => (r===2&&c===2) ? `<div class="aspect-square rounded-[2px] bg-amber-200 flex items-center justify-center text-[7px] font-black">★</div>` : `<div class="aspect-square rounded-[2px] ${val===1 ? 'bg-red-600' : 'bg-gray-100 border border-gray-200'}"></div>`).join('')).join('')}
+                        </div>
+                    </div>`;
+                }).join('');
+            }
+            const grid90 = document.getElementById('patterns90CatalogGrid');
+            if (grid90) {
+                grid90.innerHTML = state.patterns90.map(pat => {
+                    const isSelected = pat.active && !pat.completed;
+                    return `<div onclick="togglePatternSelection(90, '${pat.id}')" class="cursor-pointer rounded-xl p-4 border-2 transition flex items-center justify-between ${isSelected ? 'border-indigo-600 bg-indigo-50/70 shadow-md' : pat.completed ? 'border-emerald-300 bg-emerald-50/40' : 'border-gray-200 bg-white'}">
+                        <div><div class="font-extrabold text-sm text-gray-900">${pat.name}</div><div class="text-xs font-semibold ${isSelected ? 'text-indigo-700' : 'text-gray-400'}">${pat.completed ? 'Completada (Clic reactiva)' : isSelected ? '● Activa' : 'Inactiva'}</div></div>
+                        <input type="checkbox" ${isSelected ? 'checked' : ''} class="w-5 h-5 accent-indigo-600 pointer-events-none">
+                    </div>`;
+                }).join('');
+            }
+            renderCustomBuilderGrid();
+            document.getElementById('patternsModalFooterInfo').textContent = `${getActivePatterns().length} figura(s) activa(s)`;
+        }
+
+        function saveCustomPattern() {
+            const nameInput = document.getElementById('customPatternNameInput');
+            const prizeInput = document.getElementById('customPatternPrizeInput');
+            const baseName = (nameInput?.value || '').trim() || `Figura #${state.patterns75.length + 1}`;
+            const prize = (prizeInput?.value || '').trim();
+            const fullName = prize ? `${baseName} (${prize})` : baseName;
+
+            let count = 0;
+            state.customBuilderMask.forEach((row, r) => row.forEach((v, c) => { if (!(r===2&&c===2) && v===1) count++; }));
+            if (count === 0) return showToast('Marca al menos 1 casilla en la cuadrícula.');
+
+            state.patterns75.push({
+                id: 'custom_' + Date.now(),
+                name: fullName,
+                prize: prize,
+                active: true,
+                completed: false,
+                isCustom: true,
+                mask: state.customBuilderMask.map(r => [...r])
+            });
+
+            if (nameInput) nameInput.value = '';
+            if (prizeInput) prizeInput.value = '';
+            saveSessionBackup();
+            sincronizarFigurasCustomEnNube();
+            renderPatternsModalContent();
+            renderTopRightMiniPattern();
+            evaluateAllCards(false);
+        }
+
+        function togglePatternSelection(mode, patternId) {
+            const list = mode === 75 ? state.patterns75 : state.patterns90;
+            const target = list.find(p => p.id === patternId);
+            if (!target) return;
+            if (target.completed) { target.completed = false; target.active = true; }
+            else { target.active = !target.active; }
+            if (list.filter(p => p.active && !p.completed).length === 0) {
+                target.active = true;
+                showToast('Debe haber al menos 1 figura activa.');
+            }
+            saveSessionBackup();
+            renderPatternsModalContent();
+            renderTopRightMiniPattern();
+            evaluateAllCards(false);
+        }
+
+        function renderCustomBuilderGrid() {
+            const container = document.getElementById('customPatternBuilderGrid');
+            if (!container) return;
+            let html = '';
+            for (let r = 0; r < 5; r++) {
+                for (let c = 0; c < 5; c++) {
+                    if (r === 2 && c === 2) html += `<div class="aspect-square rounded bg-amber-100 border border-gray-400 flex items-center justify-center text-xs font-black text-amber-900">FREE</div>`;
+                    else {
+                        const active = state.customBuilderMask[r][c] === 1;
+                        html += `<button type="button" onclick="toggleBuilderCell(${r}, ${c})" class="aspect-square rounded border border-gray-400 flex items-center justify-center font-black text-xs transition ${active ? 'bg-red-600 text-white' : 'bg-gray-100 text-transparent'}">✕</button>`;
+                    }
+                }
+            }
+            container.innerHTML = html;
+        }
+        function toggleBuilderCell(r, c) { if (r===2&&c===2) return; state.customBuilderMask[r][c] = state.customBuilderMask[r][c]===1?0:1; renderCustomBuilderGrid(); }
+        function clearCustomBuilder() { state.customBuilderMask = Array.from({length:5},()=>Array(5).fill(0)); renderCustomBuilderGrid(); }
+        
+
+        // =====================================================================
+        // 3. FLUJO DE BOLAS (MANUAL, AUTOMÁTICO, BOLA 3D)
+        // =====================================================================
+        function handleTileClick(number) {
+            if (state.drawnSet.has(number)) unCallBall(number);
+            else callBall(number, true);
+        }
+
+        function callBall(number, showEffects = true) {
+            const num = parseInt(number, 10);
+            if (isNaN(num) || num < 1 || num > state.mode) return;
+            if (state.drawnSet.has(num)) return showToast(`La bola #${num} ya salió.`);
+
+            state.drawnBalls.push(num);
+            state.drawnSet.add(num);
+            saveSessionBackup();
+
+            renderMainBoard();
+            renderBottomBarStats();
+
+            if (showEffects) {
+                playBallSoundEffect();
+                speakBallNumber(num);
+                if (document.getElementById('chkShowGiantBall')?.checked !== false) showGiantBallPop(num);
+            }
+            evaluateAllCards(true);
+        }
+
+        function unCallBall(number) {
+            const num = parseInt(number, 10);
+            if (!state.drawnSet.has(num)) return;
+            state.drawnSet.delete(num);
+            state.drawnBalls = state.drawnBalls.filter(n => n !== num);
+            saveSessionBackup();
+            renderMainBoard();
+            renderBottomBarStats();
+            evaluateAllCards(false);
+            showToast(`Bola #${num} desmarcada`);
+        }
+
+        function showGiantBallPop(num) {
+            const overlay = document.getElementById('giantBallOverlay');
+            document.getElementById('giantBallLetter').textContent = state.mode === 75 ? getBingoLetterFor75(num) : 'BOLA';
+            document.getElementById('giantBallNumber').textContent = num;
+            overlay.classList.remove('hidden');
+            if (state.giantBallTimeout) clearTimeout(state.giantBallTimeout);
+            state.giantBallTimeout = setTimeout(() => hideGiantBallPop(), 2200);
+        }
+        function hideGiantBallPop() { document.getElementById('giantBallOverlay')?.classList.add('hidden'); }
+
+        function handleQuickManualSubmit(event) {
+            event.preventDefault();
+            const input = document.getElementById('quickBallInput');
+            const val = parseInt(input.value, 10);
+            if (!isNaN(val) && val >= 1 && val <= state.mode) { callBall(val, true); input.value = ''; }
+            else showToast(`Ingresa un número del 1 al ${state.mode}`);
+        }
+
+        function drawRandomBall() {
+            if (state.drawnBalls.length >= state.mode) { stopAutoPlay(); return showToast('¡Salieron todas las bolas!'); }
+            const avail = [];
+            for (let i = 1; i <= state.mode; i++) if (!state.drawnSet.has(i)) avail.push(i);
+            if (avail.length > 0) callBall(avail[Math.floor(Math.random() * avail.length)], true);
+        }
+
+        function toggleAutoPlay() { state.autoPlayTimer ? stopAutoPlay() : startAutoPlay(); }
+        function startAutoPlay() {
+            if (state.drawnBalls.length >= state.mode) return showToast('Tablero completo.');
+            state.autoPlayIntervalMs = parseInt(document.getElementById('autoSpeedSelect').value, 10) || 4000;
+            document.getElementById('autoPlayIcon').className = 'fa-solid fa-pause';
+            document.getElementById('autoPlayText').textContent = 'Pausar';
+            document.getElementById('btnAutoPlay').classList.replace('bg-emerald-600', 'bg-amber-600');
+            state.autoPlayTimer = setInterval(() => drawRandomBall(), state.autoPlayIntervalMs);
+            drawRandomBall();
+        }
+        function stopAutoPlay() {
+            if (state.autoPlayTimer) { clearInterval(state.autoPlayTimer); state.autoPlayTimer = null; }
+            document.getElementById('autoPlayIcon').className = 'fa-solid fa-play';
+            document.getElementById('autoPlayText').textContent = 'Auto';
+            document.getElementById('btnAutoPlay').classList.replace('bg-amber-600', 'bg-emerald-600');
+        }
+        function updateAutoSpeed() {
+            state.autoPlayIntervalMs = parseInt(document.getElementById('autoSpeedSelect').value, 10) || 4000;
+            if (state.autoPlayTimer) { stopAutoPlay(); startAutoPlay(); }
+        }
+        function undoLastBall() { if (state.drawnBalls.length > 0) unCallBall(state.drawnBalls[state.drawnBalls.length - 1]); }
+
+        function renderBottomBarStats() {
+            document.getElementById('playedBallsCount').textContent = `${state.drawnBalls.length} / ${state.mode}`;
+            const container = document.getElementById('lastFiveBallsContainer');
+            if (state.drawnBalls.length === 0) {
+                container.innerHTML = `<span class="text-xs text-gray-400 italic px-2">Ninguna bola aún</span>`;
+                return;
+            }
+            const lastFive = state.drawnBalls.slice(-5).reverse();
+            container.innerHTML = lastFive.map((ballNum, idx) => {
+                const prefix = state.mode === 75 ? `${getBingoLetterFor75(ballNum)}-` : '';
+                if (idx === 0) return `<div class="px-3 py-1 rounded-lg bg-gradient-to-b from-red-500 to-red-700 text-white font-broadcast font-black text-base sm:text-xl shadow-md ring-2 ring-yellow-400 flex items-center gap-0.5"><span class="text-[11px] opacity-90">${prefix}</span><span>${ballNum}</span></div>`;
+                return `<span class="text-gray-400 font-bold text-xs">-</span><div class="px-2.5 py-1 rounded-md bg-gradient-to-b from-red-600 to-red-800 text-white font-broadcast font-extrabold text-xs sm:text-sm opacity-90">${prefix}${ballNum}</div>`;
+            }).join('');
+        }
+
+        // =====================================================================
+        // 4. VERIFICADOR ESTRICTO DE GANADORES Y FINALISTAS (75 Y 90 BOLAS)
+        // =====================================================================
+        function get75LinesDefinitions(matrix) {
+            const lines = [];
+            for (let r = 0; r < 5; r++) {
+                const nums = [];
+                for (let c = 0; c < 5; c++) if (!(r === 2 && c === 2)) nums.push(parseInt(matrix[r][c], 10));
+                lines.push({ label: `Fila ${r + 1}`, nums });
+            }
+            ['B','I','N','G','O'].forEach((letCol, c) => {
+                const nums = [];
+                for (let r = 0; r < 5; r++) if (!(r === 2 && c === 2)) nums.push(parseInt(matrix[r][c], 10));
+                lines.push({ label: `Columna ${letCol}`, nums });
+            });
+            lines.push({ label: 'Diagonal ↘', nums: [0,1,3,4].map(i => parseInt(matrix[i][i], 10)) });
+            lines.push({ label: 'Diagonal ↙', nums: [0,1,3,4].map(i => parseInt(matrix[i][4-i], 10)) });
+            return lines;
+        }
+
+        function evaluateAllCards(triggerWinnerModal = false) {
+            const lastBall = state.drawnBalls.length > 0 ? state.drawnBalls[state.drawnBalls.length - 1] : null;
+            const poolObj = state.mode === 75 ? state.cards75 : state.cards90;
+            const activePoolIds = Object.keys(poolObj);
+            const activePatterns = getActivePatterns();
+
+            const winnersOnLastBall = [];
+            const finalists = [];
+
+            if (state.mode === 75) {
+                activePoolIds.forEach(cardId => {
+                    const matrix = state.cards75[cardId];
+                    if (!matrix) return;
+                    activePatterns.forEach(pat => {
+                        if (pat.type === 'any_1_line_75' || pat.type === 'any_2_lines_75' || pat.type === 'any_3_lines_75') {
+                            const reqLines = pat.type === 'any_3_lines_75' ? 3 : (pat.type === 'any_2_lines_75' ? 2 : 1);
+                            const lines = get75LinesDefinitions(matrix);
+                            const doneNow = lines.filter(l => l.nums.every(n => state.drawnSet.has(n)));
+                            const doneBefore = lines.filter(l => l.nums.every(n => n !== lastBall && state.drawnSet.has(n)));
+
+                            if (lastBall !== null && doneNow.length >= reqLines && doneBefore.length < reqLines) {
+                                const labels = doneNow.slice(0, reqLines).map(l => l.label).join(' + ');
+                                const combinedNums = Array.from(new Set(doneNow.flatMap(l => l.nums)));
+                                winnersOnLastBall.push({
+                                    cardId, patternId: pat.id, patternName: `${pat.name} (${labels})`,
+                                    winningNumbers: combinedNums, lastBall, buyerInfo: state.soldCardsMap[cardId] || null
+                                });
+                            } else if (doneNow.length === reqLines - 1) {
+                                lines.forEach(l => {
+                                    const miss = l.nums.filter(n => !state.drawnSet.has(n));
+                                    if (miss.length === 1) {
+                                        finalists.push({
+                                            cardId, patternName: `${pat.name} (${l.label})`,
+                                            missingBall: miss[0], buyerInfo: state.soldCardsMap[cardId] || null
+                                        });
+                                    }
+                                });
+                            }
+                            return;
+                        }
+                        const req = [];
+                        for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+                            if (r === 2 && c === 2) continue;
+                            if (pat.mask[r][c] === 1) { const v = parseInt(matrix[r][c], 10); if (!isNaN(v)) req.push(v); }
+                        }
+                        if (req.length === 0) return;
+                        const missing = req.filter(n => !state.drawnSet.has(n));
+                        if (missing.length === 0 && lastBall !== null && req.includes(lastBall)) {
+                            winnersOnLastBall.push({ cardId, patternId: pat.id, patternName: pat.name, winningNumbers: req, lastBall, buyerInfo: state.soldCardsMap[cardId] || null });
+                        } else if (missing.length === 1) {
+                            finalists.push({ cardId, patternName: pat.name, missingBall: missing[0], buyerInfo: state.soldCardsMap[cardId] || null });
+                        }
+                    });
+                });
+            } else {
+                activePoolIds.forEach(cardId => {
+                    const matrix = state.cards90[cardId];
+                    if (!matrix) return;
+                    const rowNums = [0,1,2].map(r => matrix[r].filter(v => !isEmpty90(v)).map(Number));
+                    const rowMiss = rowNums.map(nums => nums.filter(n => !state.drawnSet.has(n)));
+                    const doneRows = [0,1,2].filter(r => rowMiss[r].length === 0 && rowNums[r].length > 0);
+
+                    activePatterns.forEach(pat => {
+                        if (pat.type === 'any_1_line') {
+                            doneRows.forEach(rIdx => {
+                                if (lastBall !== null && rowNums[rIdx].includes(lastBall)) {
+                                    winnersOnLastBall.push({ cardId, patternId: pat.id, patternName: `${pat.name} (Fila ${rIdx+1})`, winningNumbers: rowNums[rIdx], lastBall, buyerInfo: state.soldCardsMap[cardId] || null });
+                                }
+                            });
+                            [0,1,2].forEach(rIdx => { if (rowMiss[rIdx].length === 1) finalists.push({ cardId, patternName: `${pat.name} (Fila ${rIdx+1})`, missingBall: rowMiss[rIdx][0], buyerInfo: state.soldCardsMap[cardId] || null }); });
+                        } else if (pat.type === 'any_2_lines') {
+                            if (doneRows.length >= 2 && lastBall !== null && doneRows.some(rIdx => rowNums[rIdx].includes(lastBall))) {
+                                winnersOnLastBall.push({ cardId, patternId: pat.id, patternName: pat.name, winningNumbers: doneRows.flatMap(r => rowNums[r]), lastBall, buyerInfo: state.soldCardsMap[cardId] || null });
+                            } else if (doneRows.length === 1) {
+                                [0,1,2].forEach(rIdx => { if (rIdx !== doneRows[0] && rowMiss[rIdx].length === 1) finalists.push({ cardId, patternName: pat.name, missingBall: rowMiss[rIdx][0], buyerInfo: state.soldCardsMap[cardId] || null }); });
+                            }
+                        } else if (pat.type === 'full_house') {
+                            const all15 = [...rowNums[0], ...rowNums[1], ...rowNums[2]];
+                            const miss = all15.filter(n => !state.drawnSet.has(n));
+                            if (miss.length === 0 && lastBall !== null && all15.includes(lastBall)) {
+                                winnersOnLastBall.push({ cardId, patternId: pat.id, patternName: pat.name, winningNumbers: all15, lastBall, buyerInfo: state.soldCardsMap[cardId] || null });
+                            } else if (miss.length === 1) {
+                                finalists.push({ cardId, patternName: pat.name, missingBall: miss[0], buyerInfo: state.soldCardsMap[cardId] || null });
+                            }
+                        } else if (pat.type.startsWith('row_')) {
+                            const tr = parseInt(pat.type.split('_')[1], 10);
+                            if (rowMiss[tr].length === 0 && lastBall !== null && rowNums[tr].includes(lastBall)) {
+                                winnersOnLastBall.push({ cardId, patternId: pat.id, patternName: pat.name, winningNumbers: rowNums[tr], lastBall, buyerInfo: state.soldCardsMap[cardId] || null });
+                            } else if (rowMiss[tr].length === 1) {
+                                finalists.push({ cardId, patternName: pat.name, missingBall: rowMiss[tr][0], buyerInfo: state.soldCardsMap[cardId] || null });
+                            }
+                        }
+                    });
+                });
+            }
+
+            state.currentWinners = winnersOnLastBall;
+            state.currentFinalists = finalists;
+
+            if (triggerWinnerModal && winnersOnLastBall.length > 0) {
+                stopAutoPlay();
+                winnersOnLastBall.forEach(w => {
+                    state.winnersHistoryLog.push({
+                        cardId: w.cardId, patternName: w.patternName, lastBall: w.lastBall,
+                        client: w.buyerInfo ? w.buyerInfo.client : 'Participante',
+                        seller: w.buyerInfo ? w.buyerInfo.seller : 'Organización'
+                    });
+                });
+                saveSessionBackup();
+            }
+
+            updateFinalistsAndWinnersUI(triggerWinnerModal);
+        }
+
+        function updateFinalistsAndWinnersUI(triggerWinnerModal) {
+            const wc = state.currentWinners.length, fc = state.currentFinalists.length;
+            const winBadge = document.getElementById('winnersCountBadge');
+            const btnWinFooter = document.getElementById('btnWinnersFooter');
+            if (wc > 0) { winBadge.textContent = wc; winBadge.classList.remove('hidden'); btnWinFooter.classList.add('active-btn'); }
+            else { winBadge.classList.add('hidden'); btnWinFooter.classList.remove('active-btn'); }
+
+            document.getElementById('finalistsCountBadge').textContent = fc;
+
+            const pillLabel = document.getElementById('finalistPillLabel');
+            const pillValue = document.getElementById('finalistPillValue');
+            const pillDot = document.getElementById('finalistDot');
+
+            const modoSecreto = state.claimTimerEnabled && state.hideWinnersSecret;
+
+            if (wc > 0) {
+                pillDot.className = 'w-3 h-3 rounded-full bg-yellow-400 animate-ping shrink-0';
+                pillLabel.textContent = modoSecreto ? '⏳ ¡POSIBLE GANADOR!' : `🏆 ¡HAY GANADOR! (${wc})`;
+                pillValue.textContent = modoSecreto ? 'Esperando reclamo...' : `Cartón #${state.currentWinners[0].cardId}`;
+                pillValue.classList.remove('hidden');
+            } else if (fc > 0) {
+                pillDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0';
+                const fItem = state.currentFinalists[state.finalistTickerIndex % fc];
+                pillLabel.textContent = fc === 1 ? 'Cartón finalista' : `Finalistas (${fc})`;
+                pillValue.textContent = `#${fItem.cardId}`;
+                pillValue.classList.remove('hidden');
+            } else {
+                pillDot.className = 'w-2.5 h-2.5 rounded-full bg-gray-400 shrink-0';
+                pillLabel.textContent = state.drawnBalls.length > 0 ? 'Sorteo en curso' : 'En espera de jugadas';
+                pillValue.classList.add('hidden');
+            }
+
+            if (triggerWinnerModal && wc > 0) {
+                playWinnerFanfare();
+                const uniqueCards = [...new Set(state.currentWinners.map(w => w.cardId))].join(', ');
+
+                if (state.claimTimerEnabled) {
+                    showToast(modoSecreto
+                        ? `⏳ ¡Posible ganador! Iniciando cuenta regresiva (${state.claimMinutes} min)`
+                        : `🏆 ¡BINGO! Cartón #${uniqueCards} — Esperando reclamo (${state.claimMinutes} min)`);
+                    if (state.voiceEnabled) {
+                        const msgVoz = modoSecreto
+                            ? `¡Atención! ¡Tenemos posible ganador! Tienen ${state.claimMinutes} minutos para enviar su evidencia.`
+                            : (VOICE_I18N[state.idioma] || VOICE_I18N.es).bingoCall(uniqueCards);
+                        setTimeout(() => speakText(msgVoz), 650);
+                    }
+                    setTimeout(() => openClaimTimerModal(), 700);
+                } else {
+                    showToast(`🏆 ¡BINGO GANADOR! Cartón #${uniqueCards}`);
+                    if (state.voiceEnabled) {
+                        const vCfg = VOICE_I18N[state.idioma] || VOICE_I18N.es;
+                        setTimeout(() => speakText(vCfg.bingoCall(uniqueCards)), 650);
+                    }
+                    if (document.getElementById('chkAutoOpenWinner')?.checked !== false) {
+                        state.selectedWinnerIndex = 0;
+                        setTimeout(() => openWinnerSplitView(), 900);
+                    }
+                }
+            }
+        }
+
+        setInterval(() => {
+            if (state.currentWinners.length === 0 && state.currentFinalists.length > 1) {
+                state.finalistTickerIndex = (state.finalistTickerIndex + 1) % state.currentFinalists.length;
+                const fItem = state.currentFinalists[state.finalistTickerIndex];
+                document.getElementById('finalistPillLabel').textContent = `Finalista (${state.finalistTickerIndex + 1}/${state.currentFinalists.length})`;
+                document.getElementById('finalistPillValue').textContent = `#${fItem.cardId}`;
+            }
+        }, 2600);
+
+        // =====================================================================
+        // 5. SPLIT-SCREEN GANADOR, BUSCADOR, FINALISTAS Y ACTA TXT
+        // =====================================================================
+        function enmascararNombrePersonal(texto) {
+            if (!texto) return 'Pa****';
+            const limpio = texto.toString().trim();
+
+            // No enmascarar etiquetas genéricas del sistema o cursos de cartones físicos
+            const etiquetasSistema = ['cartón físico', 'participante', 'anónimo', 'organización', 'organizador', 'impreso físico'];
+            if (etiquetasSistema.includes(limpio.toLowerCase()) || limpio.toUpperCase().startsWith('FÍSICO:')) {
+                return limpio;
+            }
+
+            // Separa por espacios o guiones bajos (ej. "Pedro Salazar" o "Prueba_Arte_Fondo")
+            const partes = limpio.split(/[\s_]+/).filter(Boolean);
+            return partes.map(palabra => {
+                if (palabra.length <= 2) return palabra.charAt(0) + '***';
+                return palabra.slice(0, 2) + '****';
+            }).join(' ');
+        }
+
+        function getPrivacyMode() {
+            return document.getElementById('selectPrivacyMode')?.value || 'masked';
+        }
+
+        function syncPrivacyMode() {
+            try { localStorage.setItem('bingoBroadcastPrivacyMode', getPrivacyMode()); } catch (e) {}
+            renderCurrentWinnerIfOpen();
+            renderFinalistsModalList();
+        }
+
+        function formatBuyerText(buyerObj) {
+            if (!buyerObj) return 'Cartón en juego';
+            const mode = getPrivacyMode();
+
+            if (mode === 'hidden') {
+                return '🛡️ Participante Verificado (Datos Protegidos)';
+            }
+
+            const rawName = buyerObj.client || 'Participante';
+            const rawSeller = buyerObj.seller || 'Organización';
+            const telStr = buyerObj.telMask ? ` (${buyerObj.telMask})` : '';
+
+            if (mode === 'full') {
+                return `👤 ${rawName}${telStr} • 🏷️ ${rawSeller}`;
+            }
+
+            // MODO POR DEFECTO ("masked"): Pe**** Sa**** (******515) • 🏷️ Or****
+            const nomMask = enmascararNombrePersonal(rawName);
+            const vendMask = enmascararNombrePersonal(rawSeller);
+            return `👤 ${nomMask}${telStr} • 🏷️ ${vendMask}`;
+        }
+
+        function openWinnerSplitView() {
+            if (state.currentWinners.length === 0) return showToast('Aún no hay ganador en la última bola.');
+            renderMainBoard();
+            renderCurrentWinnerInSplitView();
+            const m = document.getElementById('winnerSplitModal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+        function closeWinnerSplitView() {
+            const m = document.getElementById('winnerSplitModal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+        }
+        function selectWinnerTab(i) { state.selectedWinnerIndex = i; renderCurrentWinnerInSplitView(); }
+        function renderCurrentWinnerIfOpen() { if (!document.getElementById('winnerSplitModal').classList.contains('hidden')) renderCurrentWinnerInSplitView(); }
+
+        function renderCurrentWinnerInSplitView() {
+            if (state.currentWinners.length === 0) return;
+            if (state.selectedWinnerIndex >= state.currentWinners.length) state.selectedWinnerIndex = 0;
+            const win = state.currentWinners[state.selectedWinnerIndex];
+            const lastBall = state.drawnBalls[state.drawnBalls.length - 1];
+
+            document.getElementById('winnerLastBallBadge').textContent = lastBall ?? '--';
+            document.getElementById('splitLastBallBig').textContent = lastBall ?? '--';
+            document.getElementById('winnerCardHeaderTitle').textContent = `CARTÓN #${String(win.cardId).padStart(4, '0')}`;
+            document.getElementById('winnerCardSerialBox').textContent = String(win.cardId).padStart(4, '0');
+            document.getElementById('splitTopRightCardNum').textContent = `#${String(win.cardId).padStart(4, '0')}`;
+            document.getElementById('winnerCardPatternLabel').textContent = `Figura: ${win.patternName}`;
+            document.getElementById('winnerCompletedFigureText').textContent = `COMPLETÓ: ${win.patternName}`;
+            document.getElementById('winnerBuyerInfo').textContent = formatBuyerText(win.buyerInfo);
+
+            document.getElementById('winningCardsTabs').innerHTML = state.currentWinners.map((w, idx) =>
+                `<button onclick="selectWinnerTab(${idx})" class="px-3 py-1 rounded-lg font-extrabold text-xs transition ${idx===state.selectedWinnerIndex ? 'bg-emerald-500 text-black shadow-lg' : 'bg-neutral-800 text-gray-300'}">#${w.cardId} (${w.patternName})</button>`
+            ).join('');
+
+            const cardGridEl = document.getElementById('winnerGraphicCardGrid');
+            const winSet = new Set(win.winningNumbers);
+
+            if (state.mode === 75) {
+                const m = state.cards75[win.cardId];
+                let html = `<div class="grid grid-cols-5 text-center font-broadcast font-black text-2xl sm:text-3xl text-gray-900 mb-1"><span>B</span><span>I</span><span>N</span><span>G</span><span>O</span></div><div class="grid grid-cols-5 gap-1.5 p-2 rounded-xl border-2 border-sky-800 bg-white">`;
+                for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+                    if (r === 2 && c === 2) {
+                        html += `<div class="aspect-square rounded-lg border-2 border-gray-400 flex flex-col items-center justify-center bg-amber-50"><span class="text-sm font-black text-gray-800">FREE</span></div>`;
+                    } else {
+                        const num = parseInt(m[r][c], 10);
+                        const isHit = winSet.has(num), isOther = state.drawnSet.has(num) && !isHit, isLast = (num === lastBall);
+                        const cls = isHit ? 'bg-emerald-500 text-white shadow-md' : (isOther ? 'bg-gray-300 text-gray-700' : 'text-gray-800');
+                        html += `<div class="aspect-square rounded-lg border-2 border-gray-500 flex items-center justify-center p-1 bg-white"><div class="w-full h-full rounded-full flex items-center justify-center font-broadcast font-black text-base sm:text-xl ${cls} ${isLast ? 'ring-4 ring-yellow-400' : ''}">${num}</div></div>`;
+                    }
+                }
+                cardGridEl.innerHTML = html + `</div>`;
+            } else {
+                const m = state.cards90[win.cardId];
+                let html = `<div class="flex flex-col gap-1.5 p-2 rounded-xl border-2 border-indigo-900 bg-white">`;
+                for (let r = 0; r < 3; r++) {
+                    html += `<div class="grid grid-cols-9 gap-1">`;
+                    for (let c = 0; c < 9; c++) {
+                        const val = m[r][c];
+                        if (isEmpty90(val)) html += `<div class="h-10 sm:h-12 rounded bg-amber-100/70 border border-gray-300"></div>`;
+                        else {
+                            const num = Number(val), isHit = winSet.has(num), isOther = state.drawnSet.has(num) && !isHit, isLast = (num === lastBall);
+                            const cls = isHit ? 'bg-emerald-500 text-white shadow' : (isOther ? 'bg-gray-200 text-gray-700' : 'bg-white text-gray-900');
+                            html += `<div class="h-10 sm:h-12 rounded border border-gray-500 flex items-center justify-center font-broadcast font-black text-xs sm:text-sm ${cls} ${isLast ? 'ring-2 ring-yellow-400' : ''}">${num}</div>`;
+                        }
+                    }
+                    html += `</div>`;
+                }
+                cardGridEl.innerHTML = html + `</div>`;
+            }
+        }
+
+        function markWinningPatternAsCompleted() {
+            if (state.currentWinners.length === 0) return;
+            const win = state.currentWinners[state.selectedWinnerIndex];
+            const list = state.mode === 75 ? state.patterns75 : state.patterns90;
+            const pat = list.find(p => p.id === win.patternId);
+            if (pat) { pat.completed = true; pat.active = false; }
+            if (list.filter(p => p.active && !p.completed).length === 0) {
+                const next = list.find(p => !p.completed);
+                if (next) next.active = true;
+            }
+            saveSessionBackup();
+            closeWinnerSplitView();
+            renderTopRightMiniPattern();
+            renderPatternsModalContent();
+            evaluateAllCards(false);
+            showToast('Figura marcada como jugada. ¡Continúa el sorteo!');
+        }
+
+        function handleManualCardSearch(event) {
+            event.preventDefault();
+            const cardId = String(document.getElementById('searchCardInput').value).trim().replace(/^0+/, '') || '0';
+            const container = document.getElementById('manualSearchResultContainer');
+            const pool = state.mode === 75 ? state.cards75 : state.cards90;
+            const m = pool[cardId];
+            const matchGanador = state.currentWinners.find(w => String(w.cardId) === String(cardId));
+            const veredictoBadge = matchGanador
+                ? `<div class="w-full py-2 px-3 rounded-xl bg-emerald-600 text-white font-black text-xs uppercase shadow animate-bounce">🏆 ¡GANADOR CONFIRMADO! Completó: ${matchGanador.patternName}</div>`
+                : `<div class="w-full py-1.5 px-3 rounded-xl bg-amber-100 text-amber-900 font-bold text-xs border border-amber-300">ℹ️ Cartón activo — No completó la figura con la última bola</div>`;
+            if (!m) { container.innerHTML = `<div class="text-red-600 font-bold text-sm">El cartón #${cardId} no está activo en este sorteo.</div>`; return; }
+
+            let gridHtml = '';
+            if (state.mode === 75) {
+                gridHtml = `<div class="grid grid-cols-5 gap-1.5 w-56 bg-white p-2 rounded-xl border-2 border-gray-800 mt-2">`;
+                for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+                    if (r===2&&c===2) gridHtml += `<div class="aspect-square rounded bg-amber-100 flex items-center justify-center font-black text-[10px]">FREE</div>`;
+                    else { const n = parseInt(m[r][c],10), hit = state.drawnSet.has(n); gridHtml += `<div class="aspect-square rounded border flex items-center justify-center font-black text-sm ${hit ? 'bg-emerald-500 text-white' : 'bg-gray-50 text-gray-700'}">${n}</div>`; }
+                }
+                gridHtml += `</div>`;
+            } else {
+                gridHtml = `<div class="flex flex-col gap-1 w-full max-w-md bg-white p-2 rounded-xl border-2 border-gray-800 mt-2">`;
+                for (let r = 0; r < 3; r++) {
+                    gridHtml += `<div class="grid grid-cols-9 gap-1">`;
+                    for (let c = 0; c < 9; c++) {
+                        if (isEmpty90(m[r][c])) gridHtml += `<div class="h-8 rounded bg-gray-100"></div>`;
+                        else { const n = Number(m[r][c]), hit = state.drawnSet.has(n); gridHtml += `<div class="h-8 rounded border flex items-center justify-center font-black text-xs ${hit ? 'bg-emerald-500 text-white' : 'bg-white text-gray-800'}">${n}</div>`; }
+                    }
+                    gridHtml += `</div>`;
+                }
+                gridHtml += `</div>`;
+            }
+            container.innerHTML = `<div class="flex flex-col items-center text-center space-y-1.5"><div class="font-broadcast font-black text-lg">CARTÓN #${String(cardId).padStart(4,'0')}${veredictoBadge}</div><span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs">${formatBuyerText(state.soldCardsMap[cardId])}</span>${gridHtml}</div>`;
+        }
+
+        function renderFinalistsModalList() {
+            const c = document.getElementById('finalistsListContainer');
+            if (state.currentFinalists.length === 0) { c.innerHTML = `<div class="text-center py-8 text-gray-400 text-sm">Aún no hay cartones a 1 bola de ganar.</div>`; return; }
+            c.innerHTML = state.currentFinalists.map(f => {
+                const pref = state.mode === 75 ? `${getBingoLetterFor75(f.missingBall)}-` : '';
+                return `<div class="flex items-center justify-between p-3 rounded-xl bg-gray-50 border"><div><div class="font-extrabold text-sm">Cartón #${String(f.cardId).padStart(4,'0')} <span class="text-xs font-semibold text-gray-500">(${f.patternName})</span></div><div class="text-[11px] text-gray-500">${formatBuyerText(f.buyerInfo)}</div></div><span class="px-2.5 py-1 rounded-lg bg-amber-500 text-white font-black text-xs">Falta: ${pref}${f.missingBall}</span></div>`;
+            }).join('');
+        }
+
+        function renderHistoryModalGrid() {
+            const c = document.getElementById('historyBallsGrid');
+            if (state.drawnBalls.length === 0) { c.innerHTML = `<p class="text-xs text-gray-400">Aún no ha salido ninguna bola.</p>`; return; }
+            c.innerHTML = state.drawnBalls.map((num, idx) => {
+                const pref = state.mode === 75 ? `${getBingoLetterFor75(num)}-` : '';
+                return `<div class="px-3 py-1.5 rounded-lg border font-bold text-xs flex items-center gap-1.5 ${idx===state.drawnBalls.length-1 ? 'bg-red-600 text-white ring-2 ring-amber-400' : 'bg-gray-100 text-gray-800'}"><span class="text-[10px] opacity-60">#${idx+1}</span><span class="font-black text-sm">${pref}${num}</span></div>`;
+            }).join('');
+        }
+
+        function descargarActaBroadcast() {
+            if (state.drawnBalls.length === 0) return showToast('No hay bolas cantadas para exportar.');
+            const totalCards = Object.keys(state.mode === 75 ? state.cards75 : state.cards90).length;
+            let txt = `==================================================\n   ACTA DE AUDITORÍA - TABLERO BROADCAST\n==================================================\n`;
+            txt += `ORGANIZACIÓN: ${state.orgName}\nSORTEO: ${state.fechaActual}\nMODALIDAD: ${state.mode} Bolas\nCARTONES EN JUEGO: ${totalCards}\nFECHA REPORTE: ${new Date().toLocaleString()}\n\n`;
+            txt += `BOLAS CANTADAS (${state.drawnBalls.length}):\n${state.drawnBalls.join(' - ')}\n\nGANADORES REGISTRADOS:\n--------------------------------------------------\n`;
+            if (state.winnersHistoryLog.length === 0) txt += `Sin ganadores registrados.\n`;
+            else state.winnersHistoryLog.forEach((w, i) => {
+                txt += `${i+1}. CARTÓN #${String(w.cardId).padStart(4,'0')} | PREMIO: ${w.patternName} | BOLA: ${w.lastBall}\n   COMPRADOR: ${w.client} | VENDEDOR: ${w.seller}\n--------------------------------------------------\n`;
+            });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }));
+            a.download = `Acta_Broadcast_${(state.fechaActual || 'Bingo').replace(/[\/\s:]/g, '_')}.txt`;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            showToast('📄 Acta de auditoría descargada');
+        }
+
+        // =====================================================================
+        // 6. MODALES, TEMAS, VOZ Y SONIDO
+        // =====================================================================
+        function openModal(id) {
+            if (id === 'verifierModal') {
+                const inp = document.getElementById('searchCardInput');
+                const box = document.getElementById('manualSearchResultContainer');
+                if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 80); }
+                if (box) box.innerHTML = '<p class="text-xs text-gray-400">Escribe el número del cartón recibido por WhatsApp para verificarlo.</p>';
+            }
+            if (id === 'patternsModal') renderPatternsModalContent();
+            if (id === 'finalistsModal') renderFinalistsModalList();
+            if (id === 'historyModal') renderHistoryModalGrid();
+            const el = document.getElementById(id);
+            if (el) { el.classList.remove('hidden'); el.classList.add('flex'); }
+        }
+        function closeModal(id) { const el = document.getElementById(id); if (el) { el.classList.add('hidden'); el.classList.remove('flex'); } }
+
+        let pendingConfirmCb = null;
+        function confirmResetBoard() {
+            pendingConfirmCb = () => {
+                stopAutoPlay();
+                state.drawnBalls = []; state.drawnSet.clear(); state.currentWinners = []; state.currentFinalists = []; state.winnersHistoryLog = [];
+                clearSessionBackup();
+                renderMainBoard(); renderBottomBarStats(); evaluateAllCards(false);
+                showToast('Tablero reiniciado para nueva partida');
+            };
+            const m = document.getElementById('confirmDialogModal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+        function closeConfirmDialog() { const m = document.getElementById('confirmDialogModal'); m.classList.add('hidden'); m.classList.remove('flex'); pendingConfirmCb = null; }
+        function executeConfirmDialog() { if (pendingConfirmCb) pendingConfirmCb(); closeConfirmDialog(); }
+
+        function updateBrandingLive() {
+            const t = document.getElementById('inputEventTitle').value || 'GRAN BINGO';
+            const s = document.getElementById('inputEventSubtitle').value || '';
+            document.getElementById('eventTitleDisplay').innerHTML = t.replace(/\n/g, '<br>');
+            document.getElementById('eventSubtitleDisplay').innerHTML = s.replace(/\n/g, '<br>');
+            document.getElementById('splitBoardTitle').textContent = t.replace(/\n/g, ' ');
+            document.getElementById('winnerCardEventTitle').textContent = t.replace(/\n/g, ' ');
+        }
+        function handleLogoUpload(ev) {
+            const f = ev.target.files[0]; if (!f) return;
+            const r = new FileReader();
+            r.onload = (e) => {
+                const img = document.getElementById('customLogoImg');
+                img.src = e.target.result; img.classList.remove('hidden');
+                document.getElementById('defaultEventSvg').classList.add('hidden');
+            };
+            r.readAsDataURL(f);
+        }
+        function resetDefaultLogo() { document.getElementById('customLogoImg').classList.add('hidden'); document.getElementById('defaultEventSvg').classList.remove('hidden'); }
+
+        function applyColorTheme(name) {
+            const themes = {
+                donativo: { bg: '#F6F4EA', hi: '#E62E1B', ti: '#E32B19', sub: '#1A1A1A' },
+                royal:    { bg: '#EFF6FF', hi: '#1D4ED8', ti: '#1E3A8A', sub: '#1E293B' },
+                casino:   { bg: '#18181B', hi: '#D97706', ti: '#FACC15', sub: '#F4F4F5' },
+                emerald:  { bg: '#ECFDF5', hi: '#059669', ti: '#065F46', sub: '#064E3B' }
+            };
+            const t = themes[name] || themes.donativo;
+            document.getElementById('pickerBgColor').value = t.bg;
+            document.getElementById('pickerHighlightColor').value = t.hi;
+            document.getElementById('pickerTitleColor').value = t.ti;
+            document.documentElement.style.setProperty('--subtitle-color', t.sub);
+            applyCustomColors();
+        }
+        function applyCustomColors() {
+            document.documentElement.style.setProperty('--bg-board', document.getElementById('pickerBgColor').value);
+            document.documentElement.style.setProperty('--tile-active-from', document.getElementById('pickerHighlightColor').value);
+            document.documentElement.style.setProperty('--tile-active-to', document.getElementById('pickerHighlightColor').value);
+            document.documentElement.style.setProperty('--title-color', document.getElementById('pickerTitleColor').value);
+        }
+
+        function toggleVoiceCallDirect() { state.voiceEnabled = !state.voiceEnabled; syncVoiceUiState(state.voiceEnabled); }
+        function syncVoiceUiState(en) {
+            state.voiceEnabled = Boolean(en);
+            document.getElementById('chkVoiceCall').checked = state.voiceEnabled;
+            const btn = document.getElementById('btnVoiceToggleFooter'), icon = document.getElementById('voiceToggleIconFooter'), txt = document.getElementById('voiceToggleTextFooter');
+            if (state.voiceEnabled) { btn.className = 'px-2.5 py-1.5 rounded-md text-xs font-extrabold flex items-center gap-1.5 bg-emerald-700 text-white shadow'; icon.className = 'fa-solid fa-volume-high'; txt.textContent = 'Voz: ON'; }
+            else { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); btn.className = 'px-2.5 py-1.5 rounded-md text-xs font-extrabold flex items-center gap-1.5 bg-neutral-600 text-gray-200 shadow'; icon.className = 'fa-solid fa-volume-xmark text-red-300'; txt.textContent = 'Voz: MUTE'; }
+        }
+        function toggleSfxDirect() { state.sfxEnabled = !state.sfxEnabled; syncSfxUiState(state.sfxEnabled); }
+        function syncSfxUiState(en) {
+            state.sfxEnabled = Boolean(en);
+            document.getElementById('chkSoundEffects').checked = state.sfxEnabled;
+            document.getElementById('sfxToggleIconFooter').className = state.sfxEnabled ? 'fa-solid fa-bell text-amber-300' : 'fa-solid fa-bell-slash text-gray-400';
+        }
+
+        let audioCtx = null;
+        function getAudioCtx() { if (!audioCtx) { const C = window.AudioContext || window.webkitAudioContext; if (C) audioCtx = new C(); } return audioCtx; }
+        function playBallSoundEffect() {
+            if (!state.sfxEnabled) return;
+            try {
+                const ctx = getAudioCtx(); if (!ctx) return;
+                const now = ctx.currentTime, osc = ctx.createOscillator(), g = ctx.createGain();
+                osc.type = 'sine'; osc.frequency.setValueAtTime(520, now); osc.frequency.exponentialRampToValueAtTime(880, now + 0.14);
+                g.gain.setValueAtTime(0.22, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                osc.connect(g); g.connect(ctx.destination); osc.start(now); osc.stop(now + 0.36);
+            } catch (e) {}
+        }
+        function playWinnerFanfare() {
+            if (!state.sfxEnabled) return;
+            try {
+                const ctx = getAudioCtx(); if (!ctx) return;
+                [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
+                    const now = ctx.currentTime + idx * 0.13, osc = ctx.createOscillator(), g = ctx.createGain();
+                    osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, now);
+                    g.gain.setValueAtTime(0.25, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                    osc.connect(g); g.connect(ctx.destination); osc.start(now); osc.stop(now + 0.46);
+                });
+            } catch (e) {}
+        }
+        function speakBallNumber(num) {
+            if (!state.voiceEnabled) return;
+            const vCfg = VOICE_I18N[state.idioma] || VOICE_I18N.es;
+            const text = state.mode === 75 ? `${getBingoLetterFor75(num)}, ${num}` : `${vCfg.ballWord} ${num}`;
+            speakText(text);
+        }
+        function speakText(text) {
+            if (!state.voiceEnabled || !('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            const vCfg = VOICE_I18N[state.idioma] || VOICE_I18N.es;
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = vCfg.lang; u.rate = 1.0;
+            window.speechSynthesis.speak(u);
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toastNotification');
+            document.getElementById('toastMessageText').textContent = msg;
+            t.classList.remove('opacity-0'); t.classList.add('opacity-100');
+            setTimeout(() => { t.classList.remove('opacity-100'); t.classList.add('opacity-0'); }, 3200);
+        }
+
+        setInterval(() => {
+            const el = document.getElementById('splitViewClock');
+            if (el) el.textContent = new Date().toLocaleTimeString();
+        }, 1000);
+
+        window.onload = function() {
+            const savedPriv = localStorage.getItem('bingoBroadcastPrivacyMode');
+            if (savedPriv && document.getElementById('selectPrivacyMode')) {
+                document.getElementById('selectPrivacyMode').value = savedPriv;
+            }
+            restoreClaimConfig();
+            cargarSorteoDesdeSaaS(INIT_FECHA_SORTEO);
+        };
+        function syncClaimConfig() {
+            state.claimTimerEnabled = document.getElementById('chkClaimTimer')?.checked || false;
+            state.claimMinutes = parseFloat(document.getElementById('inputClaimMinutes')?.value) || 2;
+            state.claimWhatsapp = (document.getElementById('inputClaimWhatsapp')?.value || '').trim();
+            state.claimInstruction = (document.getElementById('inputClaimInstruction')?.value || '').trim() || 'Envía la palabra "BINGO" y la foto de tu cartón al WhatsApp:';
+            state.hideWinnersSecret = document.getElementById('chkHideWinnersSecret')?.checked !== false;
+            try {
+                localStorage.setItem('bingoBroadcastClaimCfg', JSON.stringify({
+                    en: state.claimTimerEnabled, min: state.claimMinutes, wa: state.claimWhatsapp,
+                    inst: state.claimInstruction, hide: state.hideWinnersSecret
+                }));
+            } catch (e) {}
+        }
+
+        function restoreClaimConfig() {
+            try {
+                const raw = localStorage.getItem('bingoBroadcastClaimCfg');
+                if (!raw) return;
+                const c = JSON.parse(raw);
+                if (document.getElementById('chkClaimTimer')) document.getElementById('chkClaimTimer').checked = Boolean(c.en);
+                if (document.getElementById('inputClaimMinutes') && c.min) document.getElementById('inputClaimMinutes').value = c.min;
+                if (document.getElementById('inputClaimWhatsapp') && c.wa) document.getElementById('inputClaimWhatsapp').value = c.wa;
+                if (document.getElementById('inputClaimInstruction') && c.inst) document.getElementById('inputClaimInstruction').value = c.inst;
+                if (document.getElementById('chkHideWinnersSecret')) document.getElementById('chkHideWinnersSecret').checked = c.hide !== false;
+                syncClaimConfig();
+            } catch (e) {}
+        }
+
+        function formatMMSS(totalSec) {
+            const s = Math.max(0, Math.floor(totalSec));
+            const mm = String(Math.floor(s / 60)).padStart(2, '0');
+            const ss = String(s % 60).padStart(2, '0');
+            return `${mm}:${ss}`;
+        }
+
+        function openClaimTimerModal() {
+            if (state.currentWinners.length === 0) return;
+            const lastBall = state.drawnBalls[state.drawnBalls.length - 1];
+            const patternsUnicos = [...new Set(state.currentWinners.map(w => w.patternName))].join(' / ');
+
+            document.getElementById('claimBallNum').textContent = lastBall ?? '--';
+            document.getElementById('claimPatternTitle').textContent = patternsUnicos;
+            document.getElementById('claimInstructionDisplay').textContent = state.claimInstruction;
+
+            const waBox = document.getElementById('claimWhatsappDisplay');
+            if (state.claimWhatsapp) {
+                waBox.innerHTML = `<i class="fa-brands fa-whatsapp"></i> <span>${state.claimWhatsapp}</span>`;
+                waBox.classList.remove('hidden');
+            } else {
+                waBox.classList.add('hidden');
+            }
+
+            stopClaimCountdown();
+            state.claimSecondsLeft = Math.round(state.claimMinutes * 60);
+            state.claimPaused = false;
+            document.getElementById('claimExpiredBanner').classList.add('hidden');
+            document.getElementById('claimCountdownDisplay').classList.remove('text-red-500');
+            document.getElementById('claimCountdownDisplay').classList.add('text-amber-400');
+            document.getElementById('claimCountdownDisplay').textContent = formatMMSS(state.claimSecondsLeft);
+            document.getElementById('btnPauseClaim').innerHTML = '<i class="fa-solid fa-pause mr-1"></i> Pausar';
+
+            const m = document.getElementById('claimTimerModal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+
+            state.claimInterval = setInterval(() => {
+                if (state.claimPaused) return;
+                state.claimSecondsLeft--;
+                const disp = document.getElementById('claimCountdownDisplay');
+                disp.textContent = formatMMSS(state.claimSecondsLeft);
+
+                if (state.claimSecondsLeft <= 15 && state.claimSecondsLeft > 0) {
+                    disp.classList.remove('text-amber-400');
+                    disp.classList.add('text-red-500');
+                }
+                if (state.claimSecondsLeft <= 0) {
+                    stopClaimCountdown();
+                    document.getElementById('claimExpiredBanner').classList.remove('hidden');
+                    playBallSoundEffect();
+                }
+            }, 1000);
+        }
+
+        function stopClaimCountdown() {
+            if (state.claimInterval) { clearInterval(state.claimInterval); state.claimInterval = null; }
+        }
+        function closeClaimTimerModal() {
+            stopClaimCountdown();
+            const m = document.getElementById('claimTimerModal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+        }
+        function togglePauseClaimTimer() {
+            state.claimPaused = !state.claimPaused;
+            document.getElementById('btnPauseClaim').innerHTML = state.claimPaused
+                ? '<i class="fa-solid fa-play mr-1"></i> Reanudar'
+                : '<i class="fa-solid fa-pause mr-1"></i> Pausar';
+        }
+        function addClaimSeconds(sec) {
+            state.claimSecondsLeft = Math.max(0, state.claimSecondsLeft) + sec;
+            document.getElementById('claimExpiredBanner').classList.add('hidden');
+            document.getElementById('claimCountdownDisplay').textContent = formatMMSS(state.claimSecondsLeft);
+        }
+        function revelarGanadoresDesdeReclamo() {
+            closeClaimTimerModal();
+            state.selectedWinnerIndex = 0;
+            openWinnerSplitView();
+        }
+        function cerrarFiguraSinRevelar() {
+            closeClaimTimerModal();
+            markWinningPatternAsCompleted();
+        }
+    </script>
+</body>
+</html>

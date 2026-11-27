@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Registro Oficial de Cartón</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="./config.js"></script>
+    <script src="./api.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+<body class="bg-slate-100 min-h-screen flex items-center justify-center p-4 font-sans text-gray-800">
+
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
+        <!-- Encabezado -->
+        <div class="bg-gradient-to-br from-indigo-700 to-blue-600 p-6 text-center text-white">
+            <div class="w-14 h-14 bg-white/20 backdrop-blur rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl shadow-inner">
+                <i class="fa-solid fa-ticket"></i>
+            </div>
+            <p id="r-org" class="text-xs font-bold uppercase tracking-widest text-blue-100">VALIDANDO CARTÓN...</p>
+            <h1 class="text-3xl font-black mt-1">Cartón #<span id="r-card-num">----</span></h1>
+            <p id="r-fecha" class="text-xs text-blue-100 mt-1 font-semibold"></p>
+        </div>
+
+        <div class="p-6">
+            <!-- Estado: Cargando -->
+            <div id="st-loading" class="py-8 text-center">
+                <div class="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mx-auto mb-3"></div>
+                <p class="text-sm font-bold text-gray-500">Verificando autenticidad del código QR...</p>
+            </div>
+
+            <!-- Estado: Error / Inválido -->
+            <div id="st-error" class="hidden py-6 text-center space-y-3">
+                <div class="w-14 h-14 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto text-2xl">
+                    <i class="fa-solid fa-circle-xmark"></i>
+                </div>
+                <h2 class="text-lg font-black text-gray-900">QR No Válido</h2>
+                <p id="r-error-msg" class="text-sm text-gray-600"></p>
+            </div>
+
+            <!-- Estado: Formulario de Auto-Registro -->
+            <form id="st-form" onsubmit="enviarRegistro(event)" class="hidden space-y-4">
+                <div class="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 text-xs text-blue-900 font-medium">
+                    <i class="fa-solid fa-shield-halved text-blue-600 mr-1"></i>
+                    Registra tus datos para asociar este cartón físico a tu nombre en el verificador oficial. <b>Tus datos personales saldrán protegidos en la transmisión.</b>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Nombre y Apellido *</label>
+                    <input type="text" id="inp-nom" required placeholder="Ej: Pedro Salazar" class="w-full h-12 px-4 rounded-xl border-2 border-gray-200 focus:border-indigo-500 outline-none font-bold text-sm">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Número de WhatsApp *</label>
+                    <input type="tel" id="inp-tel" required placeholder="Ej: 0991234567" class="w-full h-12 px-4 rounded-xl border-2 border-gray-200 focus:border-indigo-500 outline-none font-bold text-sm">
+                    <p class="text-[11px] text-gray-400 mt-1">Se usará únicamente para contactarte si resultas ganador.</p>
+                </div>
+
+                <p id="form-err" class="hidden text-xs font-bold text-red-600 bg-red-50 p-2.5 rounded-xl border border-red-200"></p>
+
+                <button type="submit" id="btn-submit" class="w-full h-13 py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-2xl shadow-lg active:scale-95 transition text-sm">
+                    <i class="fa-solid fa-check-circle mr-1"></i> Registrar Mi Cartón Oficial
+                </button>
+            </form>
+
+            <!-- Estado: Comprobante Digital Registrado -->
+            <div id="st-ok" class="hidden text-center space-y-4 py-2">
+                <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-3xl shadow-sm">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <div>
+                    <span class="px-3 py-1 bg-emerald-100 text-emerald-800 font-black text-[11px] rounded-full uppercase">Cartón Activo y Protegido</span>
+                    <h2 class="text-xl font-black text-gray-900 mt-2">¡Registro Confirmado!</h2>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-left text-xs space-y-1.5">
+                    <div class="flex justify-between"><span class="text-gray-500">Titular:</span><strong id="ok-nom" class="text-gray-900">--</strong></div>
+                    <div class="flex justify-between"><span class="text-gray-500">WhatsApp:</span><strong id="ok-tel" class="text-gray-900">--</strong></div>
+                    <div class="flex justify-between"><span class="text-gray-500">Fecha Registro:</span><strong id="ok-fecha" class="text-gray-700">--</strong></div>
+                </div>
+                <a id="ok-link-live" href="#" target="_blank" class="hidden w-full py-3.5 bg-red-600 hover:bg-red-700 text-white font-black rounded-2xl shadow-md flex items-center justify-center gap-2 text-sm">
+                    <i class="fa-solid fa-tv"></i> Ver Transmisión En Vivo
+                </a>
+                <p class="text-[11px] text-gray-400">Conserva tu cartón físico original para reclamar cualquier premio.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const qs = new URLSearchParams(window.location.search);
+        const ORG_COD = qs.get('org') || '';
+        const CARD_ID = qs.get('card') || '';
+        const TOKEN = qs.get('k') || '';
+        let liveUrlGlobal = "";
+
+        window.onload = function() {
+            document.getElementById('r-card-num').textContent = String(CARD_ID || '----').padStart(4, '0');
+
+            window.BingoApi.call('apiConsultarCartonPublico', ORG_COD, CARD_ID, TOKEN)
+                .then(function(r) {
+                    document.getElementById('st-loading').classList.add('hidden');
+                    if (!r || !r.success) {
+                        document.getElementById('r-error-msg').textContent = r ? r.message : 'No se pudo verificar el cartón.';
+                        document.getElementById('st-error').classList.remove('hidden');
+                        return;
+                    }
+                    document.getElementById('r-org').textContent = r.orgNombre;
+                    document.getElementById('r-card-num').textContent = r.cardId;
+                    document.getElementById('r-fecha').textContent = r.fechaBingo ? ('Sorteo: ' + r.fechaBingo) : '';
+                    liveUrlGlobal = r.linkLive || '';
+
+                    if (r.registrado) {
+                        mostrarComprobante(r.nombreMask, r.telMask, r.fechaRegistro);
+                    } else {
+                        document.getElementById('st-form').classList.remove('hidden');
+                    }
+                })
+                .catch(function() {
+                    document.getElementById('st-loading').classList.add('hidden');
+                    document.getElementById('r-error-msg').textContent = 'Error de conexión con el servidor.';
+                    document.getElementById('st-error').classList.remove('hidden');
+                });
+        };
+        function mostrarComprobante(nomMask, telMask, fechaReg) {
+            document.getElementById('st-form').classList.add('hidden');
+            document.getElementById('ok-nom').textContent = nomMask;
+            document.getElementById('ok-tel').textContent = telMask || '--';
+            document.getElementById('ok-fecha').textContent = fechaReg || 'Registrado';
+            if (liveUrlGlobal) {
+                const a = document.getElementById('ok-link-live');
+                a.href = liveUrlGlobal;
+                a.classList.remove('hidden');
+            }
+            document.getElementById('st-ok').classList.remove('hidden');
+        }
+
+        function enviarRegistro(e) {
+            e.preventDefault();
+            const errBox = document.getElementById('form-err');
+            errBox.classList.add('hidden');
+
+            const btn = document.getElementById('btn-submit');
+            const orig = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = 'Registrando...';
+
+            window.BingoApi.call('apiRegistrarCartonFisicoPublico', {
+                codigoOrg: ORG_COD,
+                cardId: CARD_ID,
+                token: TOKEN,
+                nombre: document.getElementById('inp-nom').value.trim(),
+                whatsapp: document.getElementById('inp-tel').value.trim()
+            })
+            .then(function(r) {
+                if (r && r.success) {
+                    mostrarComprobante(r.nombreMask, r.telMask, r.fechaRegistro);
+                } else {
+                    errBox.textContent = r ? r.message : 'No se pudo completar el registro.';
+                    errBox.classList.remove('hidden');
+                    btn.disabled = false;
+                    btn.innerHTML = orig;
+                }
+            })
+            .catch(function() {
+                errBox.textContent = 'Error de conexión. Intenta nuevamente.';
+                errBox.classList.remove('hidden');
+                btn.disabled = false;
+                btn.innerHTML = orig;
+            });
+        }
+    </script>
+</body>
+</html>
