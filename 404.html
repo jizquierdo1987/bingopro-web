@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Bingo App</title>
+    <title>BingoPro · Plataforma Multi-SaaS</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="./config.js"></script>
     <script src="./api.js"></script>
@@ -43,6 +43,7 @@
                     </button>
                     <button type="button" onclick="toggleTemaLanding()" id="btn-theme-toggle" title="Cambiar tema claro/oscuro" class="lp-pill-btn w-9 h-9 !rounded-full flex items-center justify-center text-sm transition">
                         <i id="ico-theme-toggle" class="fa-solid fa-moon"></i>
+                        <i id="ico-theme-toggle" class="fa-solid fa-moon js-theme-icon"></i>
                     </button>
                 </div>
             </div>
@@ -194,7 +195,7 @@
         <div id="v-login" class="view active" style="min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding-bottom: 0;">
             <div class="text-center mb-8">
                 <i class="fa-solid fa-shield-halved text-6xl text-blue-600 mb-4"></i>
-                <h1 class="text-3xl font-black text-gray-800">Bingo App</h1>
+                <h1 class="text-3xl font-black text-gray-800">BingoPro</h1>
                 <p class="text-gray-500">Acceso seguro para vendedores</p>
             </div>
             <div class="mb-3">
@@ -221,7 +222,11 @@
                     <h2 class="text-2xl font-bold">Hola, <span id="d-name" class="text-blue-600">...</span></h2>
                     <p class="text-gray-500 text-sm">Panel de Control</p>
                 </div>
+                
                 <div class="flex gap-2">
+                    <button type="button" onclick="toggleTemaLanding()" title="Cambiar tema claro/oscuro" class="w-10 h-10 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center transition">
+                        <i class="fa-solid fa-moon js-theme-icon"></i>
+                    </button>
                     <button onclick="refreshDashboard(this)" class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 hover:bg-blue-100 flex items-center justify-center transition" title="Actualizar Datos">
                         <i class="fa-solid fa-rotate-right"></i>
                     </button>
@@ -376,7 +381,12 @@
 
         <!-- VISTA: ADMIN -->
         <div id="v-admin" class="view">
-            <h2 class="text-2xl font-bold mb-6 text-gray-800">Panel Admin</h2>
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-2xl font-bold text-gray-800">Panel Admin</h2>
+                <button type="button" onclick="toggleTemaLanding()" title="Cambiar tema claro/oscuro" class="w-10 h-10 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center transition">
+                    <i class="fa-solid fa-moon js-theme-icon"></i>
+                </button>
+            </div>
             <div class="flex gap-1 mb-4 bg-gray-200 p-1 rounded-xl overflow-x-auto">
                 <button onclick="setModoAdmin(1)" id="btn-adm1" class="tab-btn tab-active text-[10px] py-2 px-1 flex-shrink-0 whitespace-nowrap">Inventario</button>
                 <button onclick="setModoAdmin(2)" id="btn-adm2" class="tab-btn tab-inactive text-[10px] py-2 px-1 bg-transparent flex-shrink-0 whitespace-nowrap">Verificador</button>
@@ -1196,9 +1206,14 @@
                         <p class="text-gray-500 text-xs">Control de Organizaciones, Planes y Cupos</p>
                     </div>
                 </div>
-                <button onclick="cerrarSesion()" class="w-10 h-10 rounded-full bg-red-50 text-red-500 hover:bg-red-100 flex items-center justify-center transition">
-                    <i class="fa-solid fa-right-from-bracket"></i>
-                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="toggleTemaLanding()" title="Cambiar tema claro/oscuro" class="w-10 h-10 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center transition">
+                        <i class="fa-solid fa-moon js-theme-icon"></i>
+                    </button>
+                    <button onclick="cerrarSesion()" class="w-10 h-10 rounded-full bg-red-50 text-red-500 hover:bg-red-100 flex items-center justify-center transition" title="Cerrar Sesión">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                    </button>
+                </div>
             </header>
 
             <!-- Resumen rápido -->

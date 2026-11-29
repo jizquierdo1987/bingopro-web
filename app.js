@@ -2,19 +2,25 @@ let App = { user: null, cli: null, inv: {}, modo: 1, modoAdm: 1, tipoGen: 'estan
         const WEB_APP_URL = window.BINGO_CONFIG.PUBLIC_DOMAIN_URL;
         const PUBLIC_DOMAIN_URL = window.BINGO_CONFIG.PUBLIC_DOMAIN_URL;
         const WHATSAPP_COMERCIAL = window.BINGO_CONFIG.WHATSAPP_COMERCIAL;
+
+        function actualizarIconosTema(isDark) {
+            document.querySelectorAll('.js-theme-icon, #ico-theme-toggle').forEach((ico) => {
+                ico.className = isDark
+                    ? 'fa-solid fa-sun text-amber-400 js-theme-icon'
+                    : 'fa-solid fa-moon js-theme-icon';
+            });
+        }
+
         function toggleTemaLanding() {
             const isDark = document.body.classList.toggle('theme-dark');
             localStorage.setItem('bingoProTheme', isDark ? 'dark' : 'light');
-            const ico = document.getElementById('ico-theme-toggle');
-            if (ico) ico.className = isDark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon';
+            actualizarIconosTema(isDark);
         }
 
         function inicializarTemaGuardado() {
-            if (localStorage.getItem('bingoProTheme') === 'dark') {
-                document.body.classList.add('theme-dark');
-                const ico = document.getElementById('ico-theme-toggle');
-                if (ico) ico.className = 'fa-solid fa-sun text-amber-400';
-            }
+            const isDark = localStorage.getItem('bingoProTheme') === 'dark';
+            if (isDark) document.body.classList.add('theme-dark');
+            actualizarIconosTema(isDark);
         }
 
         function irALoginDesdeLanding() {

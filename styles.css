@@ -335,3 +335,150 @@
         body.theme-dark .lp-pill-btn:hover { background: #334155; }
         body.theme-dark .lp-input { background: #0f172a !important; border-color: #334155 !important; color: #f8fafc !important; }
         body.theme-dark .lp-subcard { background: #1e293b !important; border-color: #334155 !important; }
+/* ===================================================================== */
+/* MODO OSCURO GLOBAL (MASTER, DASHBOARD, POS, ADMIN, DIGITAL A4 Y SALA) */
+/* ===================================================================== */
+body.theme-dark,
+body.theme-dark .app,
+body.theme-dark #v-desktop-sala {
+    background-color: #0b1120 !important;
+    color: #e2e8f0 !important;
+}
+
+/* Barra lateral (PC) y barra inferior (Móvil) */
+body.theme-dark .nav {
+    background-color: #0f172a !important;
+    border-color: #1e293b !important;
+    box-shadow: 4px 0 20px rgba(0, 0, 0, 0.35);
+}
+body.theme-dark .nav::before {
+    color: #f8fafc !important;
+    border-bottom-color: #1e293b !important;
+}
+body.theme-dark .nav-item { color: #94a3b8 !important; }
+body.theme-dark .nav-item:hover { background-color: #1e293b !important; color: #f8fafc !important; }
+body.theme-dark .nav-item.active { background-color: rgba(37, 99, 235, 0.22) !important; color: #60a5fa !important; }
+
+/* Tarjetas y superficies claras */
+body.theme-dark .bg-white,
+body.theme-dark [class*="bg-white/"],
+body.theme-dark #v-add.active {
+    background-color: #111827 !important;
+    border-color: #1f2937 !important;
+}
+body.theme-dark .bg-gray-50,
+body.theme-dark .bg-slate-50,
+body.theme-dark #lista-vendedores > div {
+    background-color: #1e293b !important;
+    border-color: #334155 !important;
+}
+body.theme-dark .bg-gray-100,
+body.theme-dark .bg-slate-100,
+body.theme-dark .bg-gray-200,
+body.theme-dark #v-admin > .flex.gap-1 {
+    background-color: #1e293b !important;
+    border-color: #334155 !important;
+}
+
+/* Paneles de colores pastel (Admin, Master, Reportes, Físicos) */
+body.theme-dark .bg-indigo-50,
+body.theme-dark [class*="bg-indigo-50/"] { background-color: rgba(79, 70, 229, 0.14) !important; border-color: rgba(99, 102, 241, 0.3) !important; }
+body.theme-dark .bg-blue-50 { background-color: rgba(37, 99, 235, 0.15) !important; border-color: rgba(59, 130, 246, 0.3) !important; }
+body.theme-dark .bg-green-50,
+body.theme-dark .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.14) !important; border-color: rgba(16, 185, 129, 0.3) !important; }
+body.theme-dark .bg-amber-50,
+body.theme-dark [class*="bg-amber-50/"] { background-color: rgba(245, 158, 11, 0.12) !important; border-color: rgba(245, 158, 11, 0.3) !important; }
+body.theme-dark .bg-orange-50,
+body.theme-dark [class*="bg-orange-50/"] { background-color: rgba(249, 115, 22, 0.12) !important; border-color: rgba(249, 115, 22, 0.3) !important; }
+body.theme-dark .bg-red-50,
+body.theme-dark .bg-rose-50,
+body.theme-dark [class*="bg-rose-50/"] { background-color: rgba(239, 68, 68, 0.13) !important; border-color: rgba(239, 68, 68, 0.32) !important; }
+body.theme-dark .bg-purple-50 { background-color: rgba(147, 51, 234, 0.14) !important; border-color: rgba(168, 85, 247, 0.3) !important; }
+
+/* Pestañas (Tabs) */
+body.theme-dark .tab-inactive { background-color: transparent !important; color: #94a3b8 !important; }
+body.theme-dark .tab-active { background-color: rgba(37, 99, 235, 0.25) !important; color: #93c5fd !important; border-color: #3b82f6 !important; }
+
+/* Textos oscuros -> claros */
+body.theme-dark .text-gray-900,
+body.theme-dark .text-gray-800,
+body.theme-dark .text-slate-900,
+body.theme-dark .text-slate-800,
+body.theme-dark .text-indigo-950,
+body.theme-dark .text-amber-950 { color: #f8fafc !important; }
+
+body.theme-dark .text-gray-700,
+body.theme-dark .text-slate-700 { color: #cbd5e1 !important; }
+
+body.theme-dark .text-gray-600,
+body.theme-dark .text-gray-500,
+body.theme-dark .text-slate-600,
+body.theme-dark .text-slate-500 { color: #94a3b8 !important; }
+
+body.theme-dark .text-indigo-900,
+body.theme-dark .text-indigo-800,
+body.theme-dark .text-indigo-700 { color: #a5b4fc !important; }
+body.theme-dark .text-blue-900,
+body.theme-dark .text-blue-800 { color: #93c5fd !important; }
+body.theme-dark .text-green-900,
+body.theme-dark .text-green-800 { color: #6ee7b7 !important; }
+body.theme-dark .text-amber-900,
+body.theme-dark .text-amber-800 { color: #fcd34d !important; }
+body.theme-dark .text-orange-900 { color: #fdba74 !important; }
+body.theme-dark .text-purple-900 { color: #d8b4fe !important; }
+body.theme-dark .text-rose-900,
+body.theme-dark .text-rose-800,
+body.theme-dark .text-red-700 { color: #fca5a5 !important; }
+
+/* Bordes y divisores */
+body.theme-dark .border-gray-100,
+body.theme-dark .border-gray-200,
+body.theme-dark .border-slate-100,
+body.theme-dark .border-slate-200,
+body.theme-dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
+body.theme-dark .divide-gray-50 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #1f2937 !important;
+}
+
+/* Campos de formulario (Inputs, Selects, Textareas) */
+body.theme-dark input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]),
+body.theme-dark select,
+body.theme-dark textarea {
+    background-color: #0f172a !important;
+    border-color: #334155 !important;
+    color: #f8fafc !important;
+}
+body.theme-dark input::placeholder,
+body.theme-dark textarea::placeholder { color: #64748b !important; }
+body.theme-dark input:focus,
+body.theme-dark select:focus,
+body.theme-dark textarea:focus {
+    border-color: #3b82f6 !important;
+    background-color: #0b1120 !important;
+}
+
+/* Tablero del verificador (bolas sin cantar) */
+body.theme-dark .board-num:not(.is-called):not(.is-last-called) {
+    background-color: #1e293b !important;
+    border-color: #334155 !important;
+    color: #64748b !important;
+}
+
+/* Proteger contraste de papel A4, cartones de bingo y códigos QR */
+body.theme-dark #da4-canvas,
+body.theme-dark #af-cal-canvas {
+    background-color: #ffffff !important;
+}
+body.theme-dark .bingo-card,
+body.theme-dark .bingo-card-90 {
+    background-color: #ffffff !important;
+}
+body.theme-dark .bingo-cell,
+body.theme-dark .bingo-cell-90 {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+}
+body.theme-dark .bingo-cell.is-free {
+    background-color: #e2e8f0 !important;
+    color: #334155 !important;
+}
