@@ -83,6 +83,16 @@ let App = { user: null, cli: null, inv: {}, modo: 1, modoAdm: 1, tipoGen: 'estan
         }
 
         document.addEventListener('DOMContentLoaded', inicializarTemaGuardado);
+        function detectarOrgEnUrl() {
+          const params = new URLSearchParams(window.location.search);
+          const orgParam = (params.get('org') || '').trim().toUpperCase();
+          if (!orgParam) return;
+          const inpOrg = document.getElementById('login-org');
+          if (inpOrg) inpOrg.value = orgParam;
+          irALoginDesdeLanding();
+          setTimeout(() => document.getElementById('login-user')?.focus(), 120);
+        }
+        document.addEventListener('DOMContentLoaded', detectarOrgEnUrl);
         let countdownInterval;
 
         function call(func, ...args) {
@@ -610,6 +620,8 @@ async function crearOrganizacionSaaS() {
       showT(r.message);
       ['sa-cod', 'sa-nom', 'sa-adm-id', 'sa-adm-nom', 'sa-adm-pass'].forEach(id => document.getElementById(id).value = '');
       cargarOrganizacionesSaaS();
+      const waLead = SOLICITUD_EN_APROBACION ? SOLICITUD_EN_APROBACION.whatsapp : '';
+      mostrarCredencialesNuevaOrg_(datos, waLead);
       if (SOLICITUD_EN_APROBACION) {
         await call('apiActualizarEstadoSolicitudSaaS', App.user ? App.user.pin : '', SOLICITUD_EN_APROBACION.fila, 'Aprobada');
         SOLICITUD_EN_APROBACION = null;
@@ -637,43 +649,119 @@ async function cargarOrganizacionesSaaS() {
     const totalActivas = listaOrgsCache.filter(x => x.estado === 'Activo').length;
     if (document.getElementById('sa-stat-total')) document.getElementById('sa-stat-total').textContent = listaOrgsCache.length;
     if (document.getElementById('sa-stat-activas')) document.getElementById('sa-stat-activas').textContent = totalActivas;
-
-    if (listaOrgsCache.length === 0) {
-      cont.innerHTML = '<div class="p-4 text-center text-xs text-gray-400">Aún no has creado organizaciones.</div>';
-      return;
-    }
-    let html = '';
-    listaOrgsCache.forEach((o, idx) => {
-      const activo = o.estado === 'Activo';
-      const p = o.permisos || {};
-      html += `
-        <div class="py-3.5 flex justify-between items-center gap-2">
-          <div>
-            <div class="flex items-center gap-1.5">
-              <span class="font-black text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-lg text-xs">${o.codigo}</span>
-              <span class="font-bold text-gray-900 text-sm">${o.nombre}</span>
-            </div>
-            <div class="flex flex-wrap gap-1.5 mt-1.5 text-[10px] font-bold text-gray-600">
-              <span class="bg-gray-100 px-2 py-0.5 rounded">👥 ${p.maxVendedores || 15} Vend.</span>
-              <span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded">🎫 ${p.maxCartonesEvento || 1500} Cart./Ev</span>
-              <span class="px-1.5 py-0.5 rounded ${p.usaBilletera !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-400'}">💰 Saldo</span>
-              <span class="px-1.5 py-0.5 rounded ${p.usaVerificador !== false ? 'bg-purple-50 text-purple-700' : 'bg-gray-100 text-gray-400'}">🎱 Verif.</span>
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5 flex-shrink-0">
-            <button onclick="abrirModalEditarPlan(${idx})" class="px-2.5 py-1.5 rounded-xl font-bold text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200">
-              <i class="fa-solid fa-sliders"></i> Plan
-            </button>
-            <button onclick="cambiarEstadoOrg('${o.codigo}', '${activo ? 'Suspendido' : 'Activo'}')" 
-                    class="px-3 py-1.5 rounded-xl font-bold text-xs ${activo ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">
-              ${o.estado}
-            </button>
-          </div>
-        </div>`;
-    });
-    cont.innerHTML = html;
+    renderOrganizacionesSaaS();
     cargarSolicitudesMaster();
   }
+}
+
+function renderOrganizacionesSaaS() {
+  const cont = document.getElementById('sa-lista-orgs');
+  if (!cont) return;
+  const q = (document.getElementById('sa-filtro-texto')?.value || '').trim().toLowerCase();
+  const est = (document.getElementById('sa-filtro-estado')?.value || 'Todas').toLowerCase();
+
+  const filtradas = listaOrgsCache
+    .map((o, origIdx) => ({ o, origIdx }))
+    .filter(({ o }) => {
+      const matchTexto = !q ||
+        String(o.codigo || '').toLowerCase().includes(q) ||
+        String(o.nombre || '').toLowerCase().includes(q);
+      const matchEstado = est === 'todas' || String(o.estado || '').toLowerCase() === est;
+      return matchTexto && matchEstado;
+    });
+
+  if (filtradas.length === 0) {
+    cont.innerHTML = '<div class="p-4 text-center text-xs text-gray-400">No hay organizaciones que coincidan con el filtro.</div>';
+    return;
+  }
+
+  cont.innerHTML = filtradas.map(({ o, origIdx }) => {
+    const activo = o.estado === 'Activo';
+    const p = o.permisos || {};
+    return `
+      <div class="py-3.5 flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="font-black text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-lg text-xs">${o.codigo}</span>
+            <span class="font-bold text-gray-900 text-sm">${o.nombre}</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5 mt-1.5 text-[10px] font-bold text-gray-600">
+            <span class="bg-gray-100 px-2 py-0.5 rounded">👥 ${p.maxVendedores || 15} Vend.</span>
+            <span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded">🎫 ${p.maxCartonesEvento || 1500} Cart./Ev</span>
+            <span class="px-1.5 py-0.5 rounded ${p.usaBilletera !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-400'}">💰 Saldo</span>
+            <span class="px-1.5 py-0.5 rounded ${p.usaVerificador !== false ? 'bg-purple-50 text-purple-700' : 'bg-gray-100 text-gray-400'}">🎱 Verif.</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 flex-shrink-0">
+          <button type="button" onclick="copiarAccesoOrg(${origIdx})" title="Copiar enlace para WhatsApp" class="px-2.5 py-1.5 rounded-xl font-bold text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200">
+            <i class="fa-solid fa-link"></i> Acceso
+          </button>
+          <button type="button" onclick="abrirModalEditarPlan(${origIdx})" class="px-2.5 py-1.5 rounded-xl font-bold text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200">
+            <i class="fa-solid fa-sliders"></i> Plan
+          </button>
+          <button type="button" onclick="cambiarEstadoOrg('${o.codigo}', '${activo ? 'Suspendido' : 'Activo'}')"
+                  class="px-3 py-1.5 rounded-xl font-bold text-xs ${activo ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">
+            ${o.estado}
+          </button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+async function copiarTextoPortapapeles_(texto, msgExito) {
+  try {
+    await navigator.clipboard.writeText(texto);
+    showT(msgExito || 'Copiado al portapapeles');
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = texto;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    showT(msgExito || 'Copiado al portapapeles');
+  }
+}
+
+function copiarAccesoOrg(idx) {
+  const org = listaOrgsCache[idx];
+  if (!org) return;
+  const base = String(PUBLIC_DOMAIN_URL || window.location.origin).replace(/\/$/, '');
+  const link = `${base}/?org=${encodeURIComponent(org.codigo)}`;
+  const msg = `🎉 *Acceso a BingoPro — ${org.nombre}*\n\n🔗 Enlace directo: ${link}\n🏢 Código de Organización: *${org.codigo}*\n\nIngresa con tu ID de usuario y PIN asignado.`;
+  copiarTextoPortapapeles_(msg, `Acceso de ${org.codigo} copiado para WhatsApp`);
+}
+
+function mostrarCredencialesNuevaOrg_(datos, waRaw) {
+  const box = document.getElementById('sa-credenciales-box');
+  if (!box) return;
+  const base = String(PUBLIC_DOMAIN_URL || window.location.origin).replace(/\/$/, '');
+  const link = `${base}/?org=${encodeURIComponent(datos.codigoOrg)}`;
+  const msg = `🎉 *¡Bienvenido a BingoPro!*\n\nTu organización *${datos.nombreOrg}* ya está activa.\n\n🔗 *Acceso directo:* ${link}\n🏢 *Código Org:* ${datos.codigoOrg}\n👤 *ID Admin:* ${datos.adminId}\n🔑 *PIN de acceso:* ${datos.adminPass}\n\n_(En tu primer ingreso te pedirá vincular tu app autenticadora 2FA para proteger tu cuenta)._`;
+
+  window._ULTIMO_MSG_ONBOARDING = msg;
+  const tel = String(waRaw || '').replace(/\D/g, '');
+  const waUrl = tel
+    ? `https://wa.me/${tel}?text=${encodeURIComponent(msg)}`
+    : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+
+  box.innerHTML = `
+    <div class="flex items-start justify-between gap-2 mb-2">
+      <div>
+        <p class="text-xs font-black text-emerald-800">✅ Organización ${datos.codigoOrg} lista para entregar</p>
+        <p class="text-[11px] text-emerald-700">Admin: <b>${datos.adminId}</b> · PIN: <b>${datos.adminPass}</b></p>
+      </div>
+      <button type="button" onclick="document.getElementById('sa-credenciales-box').classList.add('hidden')" class="text-emerald-700 text-xs font-bold px-1.5">✕</button>
+    </div>
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" onclick="copiarTextoPortapapeles_(window._ULTIMO_MSG_ONBOARDING, 'Credenciales copiadas para WhatsApp')" class="h-9 rounded-xl bg-white border border-emerald-300 text-emerald-800 font-black text-xs hover:bg-emerald-100 transition">
+        <i class="fa-regular fa-copy mr-1"></i> Copiar datos
+      </button>
+      <a href="${waUrl}" target="_blank" class="h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-1.5 transition">
+        <i class="fa-brands fa-whatsapp text-sm"></i> Enviar WhatsApp
+      </a>
+    </div>`;
+  box.classList.remove('hidden');
 }
 
 let MASTER_SOLICITUDES_CACHE = [];
