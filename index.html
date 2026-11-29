@@ -8,6 +8,7 @@
     <script src="./config.js"></script>
     <script src="./api.js"></script>
     <script src="./mfa-ui.js"></script>
+    <script src="./digital-a4-studio.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -721,6 +722,7 @@
                 <button onclick="setModoAdmin(5)" id="btn-adm5" class="tab-btn tab-inactive text-[10px] py-2 px-1 bg-transparent flex-shrink-0 whitespace-nowrap text-purple-600">Vendedores</button>
                 <button onclick="setModoAdmin(4)" id="btn-adm4" class="tab-btn tab-inactive text-[10px] py-2 px-1 bg-transparent flex-shrink-0 whitespace-nowrap text-red-600">Anular</button>
                 <button onclick="setModoAdmin(6)" id="btn-adm6" class="tab-btn tab-inactive text-[10px] py-2 px-1 bg-transparent flex-shrink-0 whitespace-nowrap text-orange-600">Físicos</button>
+                <button type="button" onclick="setModoAdmin(7)" id="btn-adm7" class="tab-btn tab-inactive text-[10px] py-2 px-1 bg-transparent flex-shrink-0 whitespace-nowrap text-green-600">Digital A4</button>
             </div>
             
             <!-- SUB-VISTA ADMIN 1: INVENTARIO -->
@@ -997,23 +999,17 @@
                     
                     <p class="text-xs text-gray-500 font-semibold mb-2 mt-2">Selecciona el modo de pantalla para verificar:</p>
                     <div class="grid grid-cols-1 gap-2.5">
-                        <button onclick="iniciarVerificador('movil')" id="btn-init-v" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold h-14 rounded-xl flex items-center justify-center gap-2 shadow-sm transition">
-                            <i class="fa-solid fa-mobile-screen-button text-lg"></i> Iniciar en Vista Móvil (Compacta)
-                        </button>
-                        <button onclick="iniciarVerificador('escritorio')" id="btn-init-v-desk" class="w-full bg-indigo-900 hover:bg-indigo-800 text-white font-bold h-14 rounded-xl flex items-center justify-center gap-2 shadow-md transition">
-                            <i class="fa-solid fa-desktop text-lg"></i> Abrir Sala de Escritorio (Pantalla Grande)
-                        </button>
                         <div class="grid grid-cols-1 gap-2.5">
-                        <button onclick="abrirTableroBroadcast()" class="w-full bg-red-600 hover:bg-red-700 text-white font-black h-14 rounded-xl flex items-center justify-center gap-2 shadow-lg transition">
-                            <i class="fa-solid fa-tv text-lg"></i> Abrir Tablero Broadcast PRO (OBS / Proyector)
-                        </button>
-                        <button onclick="iniciarVerificador('movil')" id="btn-init-v" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold h-12 rounded-xl flex items-center justify-center gap-2 shadow-sm transition text-sm">
-                            <i class="fa-solid fa-mobile-screen-button"></i> Iniciar en Vista Móvil (Compacta)
-                        </button>
-                        <button onclick="iniciarVerificador('escritorio')" id="btn-init-v-desk" class="w-full bg-indigo-900 hover:bg-indigo-800 text-white font-bold h-12 rounded-xl flex items-center justify-center gap-2 shadow-md transition text-sm">
-                            <i class="fa-solid fa-desktop"></i> Abrir Sala de Escritorio (Clásica)
-                        </button>
-                    </div>
+                            <button onclick="abrirTableroBroadcast()" class="w-full bg-red-600 hover:bg-red-700 text-white font-black h-14 rounded-xl flex items-center justify-center gap-2 shadow-lg transition">
+                                <i class="fa-solid fa-tv text-lg"></i> Abrir Tablero Broadcast PRO (OBS / Proyector)
+                            </button>
+                            <button onclick="iniciarVerificador('movil')" id="btn-init-v" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold h-12 rounded-xl flex items-center justify-center gap-2 shadow-sm transition text-sm">
+                                <i class="fa-solid fa-mobile-screen-button"></i> Iniciar en Vista Móvil (Compacta)
+                            </button>
+                            <button onclick="iniciarVerificador('escritorio')" id="btn-init-v-desk" class="w-full bg-indigo-900 hover:bg-indigo-800 text-white font-bold h-12 rounded-xl flex items-center justify-center gap-2 shadow-md transition text-sm">
+                                <i class="fa-solid fa-desktop"></i> Abrir Sala de Escritorio (Clásica)
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -1202,7 +1198,6 @@
                 </div>
             </div>
 
-            <!-- SUB-VISTA ADMIN 6: FÍSICOS -->
             <!-- SUB-VISTA ADMIN 6: ESTUDIO DE IMPRENTA + CALIBRADOR CANVA (A4/A3/A2/A1) -->
             <div id="adm-fisicos" class="hidden">
                 <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-4">
@@ -1522,6 +1517,8 @@
                     </details>
                 </div>
             </div>
+            <!-- SUB-VISTA ADMIN 7: ESTUDIO DIGITAL A4 -->
+            <div id="adm-digital-a4" class="hidden"></div>
         </div>
 
         <!-- VISTA EXCLUSIVA DEL DUEÑO DE LA PLATAFORMA (SUPERADMIN) -->
@@ -3232,6 +3229,7 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
             document.getElementById('btn-adm4').className = m==4 ? 'tab-btn tab-active text-[10px] py-2 px-1 flex-shrink-0 whitespace-nowrap text-red-600' : 'tab-btn tab-inactive text-[10px] py-2 px-1 bg-transparent flex-shrink-0 whitespace-nowrap text-red-600'; 
             document.getElementById('btn-adm5').className = m==5 ? 'tab-btn tab-active text-[10px] py-2 px-1 flex-shrink-0 whitespace-nowrap text-purple-600' : 'tab-btn tab-inactive text-[10px] py-2 px-1 bg-transparent flex-shrink-0 whitespace-nowrap text-purple-600'; 
             document.getElementById('btn-adm6').className = m==6 ? 'tab-btn tab-active text-[10px] py-2 px-1 flex-shrink-0 whitespace-nowrap text-orange-600' : 'tab-btn tab-inactive text-[10px] py-2 px-1 bg-transparent flex-shrink-0 whitespace-nowrap text-orange-600';
+            document.getElementById('btn-adm7').className = m==7 ? 'tab-btn tab-active text-[10px] py-2 px-1 flex-shrink-0 whitespace-nowrap text-green-600' : 'tab-btn tab-inactive text-[10px] py-2 px-1 bg-transparent flex-shrink-0 whitespace-nowrap text-green-600';
 
             document.getElementById('adm-estandar').style.display = m==1 ? 'block' : 'none'; 
             document.getElementById('adm-verificador').style.display = m==2 ? 'block' : 'none'; 
@@ -3239,11 +3237,18 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
             document.getElementById('adm-anular').style.display = m==4 ? 'block' : 'none'; 
             document.getElementById('adm-vendedores').style.display = m==5 ? 'block' : 'none'; 
             document.getElementById('adm-fisicos').style.display = m==6 ? 'block' : 'none';
+            document.getElementById('adm-digital-a4').style.display = m==7 ? 'block' : 'none';
             
             if(m===1 || m===3) loadListasFechasAdmin();
             if(m===2) loadFechasVerificador(); 
             if(m===5) cargarDistribuidores();
             if(m===6) loadFechasFisicos();
+            if (m === 7) {
+                document.getElementById('adm-digital-a4').classList.remove('hidden');
+                if (window.BingoDigitalA4) {
+                    window.BingoDigitalA4.mount('adm-digital-a4');
+                }
+            }
         }
 
         // =========================================================================

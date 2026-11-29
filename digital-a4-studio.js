@@ -1,0 +1,790 @@
+(function () {
+  const PRESETS = {
+    '1v': { label: '1 por hoja (A4 Vertical)',   orientacion: 'portrait',  cols: 1, rows: 1, count: 1 },
+    '2v': { label: '2 por hoja (Apilados)',      orientacion: 'portrait',  cols: 1, rows: 2, count: 2 },
+    '2h': { label: '2 por hoja (Horizontal)',    orientacion: 'landscape', cols: 2, rows: 1, count: 2 },
+    '3v': { label: '3 por hoja (Tira Vertical)', orientacion: 'portrait',  cols: 1, rows: 3, count: 3 },
+    '4v': { label: '4 por hoja (2×2 Vertical)',  orientacion: 'portrait',  cols: 2, rows: 2, count: 4 },
+    '4h': { label: '4 por hoja (2×2 Horizontal)',orientacion: 'landscape', cols: 2, rows: 2, count: 4 }
+  };
+
+  const DEFAULT_CFG = {
+    enabled: true,
+    mode: 'full_a4',          // 'full_a4' (Flyer A4 completo) | 'card_grid' (1 cartón repetido)
+    preset: '4v',
+    orientacion: 'portrait',  // 'portrait' | 'landscape'
+    cols: 2,
+    rows: 2,
+    modalidad: '75',          // '75' | '90'
+    // Área donde van los cartones dentro de la hoja A4 (% del tamaño A4)
+    areaX: 6,
+    areaY: 22,
+    areaW: 88,
+    areaH: 66,
+    gapMm: 5,
+    // Posición de la matriz numérica dentro de cada celda/cartón (%)
+    matX: 8,
+    matY: 20,
+    matW: 84,
+    matH: 72,
+    // Estilo de números e ID
+    showHeaderBingo: true,
+    headerColor: '#1d4ed8',
+    numSizePt: 15,
+    numColor: '#0f172a',
+    cellBorderColor: '#cbd5e1',
+    showCellBg: true,
+    showId: true,
+    idX: 78,
+    idY: 11,
+    idSizePt: 10,
+    idColor: '#1e293b',
+    // Capa de datos digitales (Jugador, QR transmisión y aviso)
+    showBuyerBar: true,
+    buyerY: 4,
+    showStreamQr: true,
+    qrX: 84,
+    qrY: 89,
+    qrMm: 18,
+    streamUrl: 'https://youtube.com/@appnexo',
+    noticeText: 'Canta BINGO enviando captura al WhatsApp oficial del organizador.',
+    showGuides: true,
+    bgFileId: ''
+  };
+
+  let state = Object.assign({}, DEFAULT_CFG);
+  let bgImageObj = null;
+  let pendingBgDataUrl = '';
+  let mounted = false;
+
+  const MOCK_75 = [
+    [12, 24, 38, 49, 64],
+    [5,  19, 41, 55, 71],
+    [9,  28, '★', 52, 68],
+    [14, 22, 33, 60, 74],
+    [3,  30, 44, 47, 62]
+  ];
+
+  const MOCK_90 = [
+    [4, '', 22, '', 45, 53, '', 71, 88],
+    ['', 15, '', 37, '', 58, 64, '', 82],
+    [9, '', 29, 31, '', '', 69, 77, '']
+  ];
+
+  function getPageMm(cfg) {
+    return cfg.orientacion === 'landscape' ? { w: 297, h: 210 } : { w: 210, h: 297 };
+  }
+
+  function loadImgFromDataUrl(dataUrl) {
+    return new Promise((resolve) => {
+      if (!dataUrl) { resolve(null); return; }
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = dataUrl;
+    });
+  }
+
+  function compressImageFile(file, maxSide = 1650) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Formato de imagen inválido.'));
+        img.onload = () => {
+          const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * scale);
+          c.height = Math.round(img.height * scale);
+          const ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          const outMime = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+          resolve(c.toDataURL(outMime, 0.88));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function drawQrOnCanvas(ctx, text, x, y, size) {
+    if (typeof qrcode !== 'function' || !text) return;
+    const qr = qrcode(0, 'M');
+    qr.addData(text);
+    qr.make();
+    const count = qr.getModuleCount();
+    const cell = size / count;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - 2, y - 2, size + 4, size + 4);
+    ctx.fillStyle = '#0f172a';
+    for (let r = 0; r < count; r++) {
+      for (let c = 0; c < count; c++) {
+        if (qr.isDark(r, c)) {
+          ctx.fillRect(x + c * cell, y + r * cell, Math.ceil(cell), Math.ceil(cell));
+        }
+      }
+    }
+  }
+
+  function buildQrDataUrl(text) {
+    if (typeof qrcode !== 'function' || !text) return '';
+    const qr = qrcode(0, 'M');
+    qr.addData(text);
+    qr.make();
+    const count = qr.getModuleCount();
+    const c = document.createElement('canvas');
+    const size = 220;
+    const cell = size / count;
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#0f172a';
+    for (let r = 0; r < count; r++) {
+      for (let col = 0; col < count; col++) {
+        if (qr.isDark(r, col)) ctx.fillRect(col * cell, r * cell, Math.ceil(cell), Math.ceil(cell));
+      }
+    }
+    return c.toDataURL('image/png');
+  }
+
+  function renderPreview() {
+    const canvas = document.getElementById('da4-canvas');
+    if (!canvas) return;
+    const page = getPageMm(state);
+    const scalePx = 2.6; // Nitidez en vista previa
+    canvas.width = Math.round(page.w * scalePx);
+    canvas.height = Math.round(page.h * scalePx);
+    const ctx = canvas.getContext('2d');
+    const mm = (v) => v * scalePx;
+
+    // Fondo blanco hoja A4
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // 1. Fondo A4 completo (modo flyer)
+    if (state.mode === 'full_a4' && bgImageObj) {
+      ctx.drawImage(bgImageObj, 0, 0, canvas.width, canvas.height);
+    }
+
+    // 2. Geometría de la zona de cartones
+    const areaX = (state.areaX / 100) * page.w;
+    const areaY = (state.areaY / 100) * page.h;
+    const areaW = (state.areaW / 100) * page.w;
+    const areaH = (state.areaH / 100) * page.h;
+    const gap = Number(state.gapMm) || 0;
+
+    const cols = Math.max(1, Number(state.cols) || 1);
+    const rows = Math.max(1, Number(state.rows) || 1);
+    const cardW = (areaW - gap * (cols - 1)) / cols;
+    const cardH = (areaH - gap * (rows - 1)) / rows;
+
+    if (state.showGuides) {
+      ctx.save();
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = '#6366f1';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(mm(areaX), mm(areaY), mm(areaW), mm(areaH));
+      ctx.restore();
+    }
+
+    // 3. Dibujar cada cartón (1 a 4)
+    let cardNum = 1;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cx = areaX + c * (cardW + gap);
+        const cy = areaY + r * (cardH + gap);
+
+        if (state.mode === 'card_grid') {
+          if (bgImageObj) {
+            ctx.drawImage(bgImageObj, mm(cx), mm(cy), mm(cardW), mm(cardH));
+          } else {
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(mm(cx), mm(cy), mm(cardW), mm(cardH));
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(mm(cx), mm(cy), mm(cardW), mm(cardH));
+          }
+        } else if (state.showGuides) {
+          ctx.save();
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(mm(cx), mm(cy), mm(cardW), mm(cardH));
+          ctx.restore();
+        }
+
+        // Matriz de números dentro del cartón
+        const mx = cx + (state.matX / 100) * cardW;
+        const my = cy + (state.matY / 100) * cardH;
+        const mw = (state.matW / 100) * cardW;
+        const mh = (state.matH / 100) * cardH;
+
+        const is90 = state.modalidad === '90';
+        const gCols = is90 ? 9 : 5;
+        const gRows = is90 ? 3 : 5;
+        const headerH = (!is90 && state.showHeaderBingo) ? (mh / (gRows + 1)) : 0;
+        const gridY = my + headerH;
+        const gridH = mh - headerH;
+        const cellW = mw / gCols;
+        const cellH = gridH / gRows;
+
+        if (!is90 && state.showHeaderBingo) {
+          const letters = ['B', 'I', 'N', 'G', 'O'];
+          ctx.fillStyle = state.headerColor;
+          ctx.fillRect(mm(mx), mm(my), mm(mw), mm(headerH));
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `900 ${Math.round(mm(headerH * 0.62))}px Inter, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          for (let col = 0; col < 5; col++) {
+            ctx.fillText(letters[col], mm(mx + col * cellW + cellW / 2), mm(my + headerH / 2));
+          }
+        }
+
+        const matrix = is90 ? MOCK_90 : MOCK_75;
+        const fontPx = Math.max(10, Math.round((Number(state.numSizePt) || 14) * 0.3528 * scalePx));
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        for (let gr = 0; gr < gRows; gr++) {
+          for (let gc = 0; gc < gCols; gc++) {
+            const x0 = mx + gc * cellW;
+            const y0 = gridY + gr * cellH;
+            if (state.showCellBg) {
+              ctx.fillStyle = 'rgba(255,255,255,0.88)';
+              ctx.fillRect(mm(x0), mm(y0), mm(cellW), mm(cellH));
+            }
+            ctx.strokeStyle = state.cellBorderColor;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(mm(x0), mm(y0), mm(cellW), mm(cellH));
+
+            const val = matrix[gr][gc];
+            if (val !== '') {
+              ctx.fillStyle = state.numColor;
+              ctx.font = `800 ${fontPx}px Inter, sans-serif`;
+              ctx.fillText(String(val), mm(x0 + cellW / 2), mm(y0 + cellH / 2));
+            }
+          }
+        }
+
+        // ID del cartón
+        if (state.showId) {
+          const idPx = Math.max(8, Math.round((Number(state.idSizePt) || 10) * 0.3528 * scalePx));
+          ctx.fillStyle = state.idColor;
+          ctx.font = `900 ${idPx}px Inter, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText('#' + String(cardNum).padStart(4, '0'), mm(cx + (state.idX / 100) * cardW), mm(cy + (state.idY / 100) * cardH));
+        }
+
+        cardNum++;
+      }
+    }
+
+    // 4. Barra superior de datos del jugador (digital)
+    if (state.showBuyerBar) {
+      const by = (state.buyerY / 100) * page.h;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fillRect(mm(10), mm(by), mm(page.w - 20), mm(9));
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `700 ${Math.round(mm(3.4))}px Inter, sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('JUGADOR: Juan Pérez (Ejemplo)   ·   SORTEO: 19/12/2026 14:00', mm(14), mm(by + 4.5));
+    }
+
+    // 5. QR de Transmisión en Vivo y Aviso
+    if (state.showStreamQr && state.streamUrl) {
+      const qx = (state.qrX / 100) * page.w;
+      const qy = (state.qrY / 100) * page.h;
+      drawQrOnCanvas(ctx, state.streamUrl, mm(qx), mm(qy), mm(Number(state.qrMm) || 18));
+    }
+
+    if (state.noticeText) {
+      ctx.fillStyle = '#334155';
+      ctx.font = `600 ${Math.round(mm(3))}px Inter, sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(state.noticeText.substring(0, 95), mm(10), mm(page.h - 5));
+    }
+  }
+
+  function syncInputsFromState() {
+    const map = {
+      'da4-mode': state.mode,
+      'da4-modalidad': state.modalidad,
+      'da4-orient': state.orientacion,
+      'da4-area-x': state.areaX, 'da4-area-y': state.areaY,
+      'da4-area-w': state.areaW, 'da4-area-h': state.areaH,
+      'da4-gap': state.gapMm,
+      'da4-mat-x': state.matX, 'da4-mat-y': state.matY,
+      'da4-mat-w': state.matW, 'da4-mat-h': state.matH,
+      'da4-num-pt': state.numSizePt, 'da4-num-col': state.numColor,
+      'da4-hdr-col': state.headerColor,
+      'da4-id-x': state.idX, 'da4-id-y': state.idY,
+      'da4-id-pt': state.idSizePt, 'da4-id-col': state.idColor,
+      'da4-buyer-y': state.buyerY,
+      'da4-qr-x': state.qrX, 'da4-qr-y': state.qrY, 'da4-qr-mm': state.qrMm,
+      'da4-stream-url': state.streamUrl, 'da4-notice': state.noticeText
+    };
+    Object.keys(map).forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.value = map[id];
+    });
+    const checks = {
+      'da4-show-hdr': state.showHeaderBingo,
+      'da4-show-cellbg': state.showCellBg,
+      'da4-show-id': state.showId,
+      'da4-show-buyer': state.showBuyerBar,
+      'da4-show-qr': state.showStreamQr,
+      'da4-show-guides': state.showGuides
+    };
+    Object.keys(checks).forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.checked = Boolean(checks[id]);
+    });
+    document.querySelectorAll('[data-da4-preset]').forEach((btn) => {
+      const active = btn.getAttribute('data-da4-preset') === state.preset;
+      btn.className = active
+        ? 'px-3 py-2 rounded-xl text-xs font-black bg-indigo-600 text-white shadow-sm'
+        : 'px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200';
+    });
+    renderPreview();
+  }
+
+  function bindControlEvents() {
+    const numFields = [
+      ['da4-area-x', 'areaX'], ['da4-area-y', 'areaY'],
+      ['da4-area-w', 'areaW'], ['da4-area-h', 'areaH'],
+      ['da4-gap', 'gapMm'],
+      ['da4-mat-x', 'matX'], ['da4-mat-y', 'matY'],
+      ['da4-mat-w', 'matW'], ['da4-mat-h', 'matH'],
+      ['da4-num-pt', 'numSizePt'],
+      ['da4-id-x', 'idX'], ['da4-id-y', 'idY'], ['da4-id-pt', 'idSizePt'],
+      ['da4-buyer-y', 'buyerY'],
+      ['da4-qr-x', 'qrX'], ['da4-qr-y', 'qrY'], ['da4-qr-mm', 'qrMm']
+    ];
+    numFields.forEach(([id, key]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.oninput = () => { state[key] = parseFloat(el.value) || 0; renderPreview(); };
+    });
+
+    const strFields = [
+      ['da4-mode', 'mode'], ['da4-modalidad', 'modalidad'],
+      ['da4-orient', 'orientacion'], ['da4-num-col', 'numColor'],
+      ['da4-hdr-col', 'headerColor'], ['da4-id-col', 'idColor'],
+      ['da4-stream-url', 'streamUrl'], ['da4-notice', 'noticeText']
+    ];
+    strFields.forEach(([id, key]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.oninput = () => { state[key] = el.value; renderPreview(); };
+    });
+
+    const chkFields = [
+      ['da4-show-hdr', 'showHeaderBingo'], ['da4-show-cellbg', 'showCellBg'],
+      ['da4-show-id', 'showId'], ['da4-show-buyer', 'showBuyerBar'],
+      ['da4-show-qr', 'showStreamQr'], ['da4-show-guides', 'showGuides']
+    ];
+    chkFields.forEach(([id, key]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.onchange = () => { state[key] = el.checked; renderPreview(); };
+    });
+
+    document.querySelectorAll('[data-da4-preset]').forEach((btn) => {
+      btn.onclick = () => {
+        const key = btn.getAttribute('data-da4-preset');
+        const p = PRESETS[key];
+        if (!p) return;
+        state.preset = key;
+        state.orientacion = p.orientacion;
+        state.cols = p.cols;
+        state.rows = p.rows;
+        syncInputsFromState();
+      };
+    });
+
+    const fileInput = document.getElementById('da4-bg-file');
+    if (fileInput) {
+      fileInput.onchange = async (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        try {
+          pendingBgDataUrl = await compressImageFile(f);
+          bgImageObj = await loadImgFromDataUrl(pendingBgDataUrl);
+          renderPreview();
+          if (typeof window.showT === 'function') window.showT('Arte de Canva cargado en vista previa A4');
+        } catch (err) {
+          if (typeof window.showT === 'function') window.showT(err.message, true);
+        }
+      };
+    }
+
+    const btnClearBg = document.getElementById('da4-clear-bg');
+    if (btnClearBg) {
+      btnClearBg.onclick = () => {
+        pendingBgDataUrl = '';
+        bgImageObj = null;
+        state.bgFileId = '';
+        renderPreview();
+      };
+    }
+
+    const btnTestPdf = document.getElementById('da4-btn-test-pdf');
+    if (btnTestPdf) {
+      btnTestPdf.onclick = () => {
+        const total = (Number(state.cols) || 1) * (Number(state.rows) || 1);
+        const mockCartones = Array.from({ length: total }, (_, idx) => ({
+          id: idx + 1,
+          matriz: state.modalidad === '90' ? MOCK_90 : MOCK_75
+        }));
+        generarPdfDigitalA4(mockCartones, {
+          comprador: 'Juan Pérez (Prueba)',
+          fechaSorteo: '19/12/2026 14:00',
+          configOverride: state,
+          bgDataUrlOverride: pendingBgDataUrl || (bgImageObj ? bgImageObj.src : '')
+        });
+      };
+    }
+
+    const btnSave = document.getElementById('da4-btn-save');
+    if (btnSave) {
+      btnSave.onclick = async () => {
+        btnSave.disabled = true;
+        btnSave.textContent = 'Guardando en la nube...';
+        try {
+          const clave = document.getElementById('da4-evento-sel')?.value || 'DEFAULT';
+          const res = await window.BingoApi.call('apiGuardarConfigDigitalA4', {
+            claveSorteo: clave,
+            config: state,
+            bgDataUrl: pendingBgDataUrl || ''
+          });
+          if (res && res.success) {
+            if (res.bgFileId) state.bgFileId = res.bgFileId;
+            pendingBgDataUrl = '';
+            if (typeof window.showT === 'function') window.showT(res.message);
+          } else {
+            if (typeof window.showT === 'function') window.showT(res ? res.message : 'Error al guardar', true);
+          }
+        } catch (err) {
+          if (typeof window.showT === 'function') window.showT('Error de red al guardar diseño A4', true);
+        } finally {
+          btnSave.disabled = false;
+          btnSave.textContent = 'Guardar Diseño Digital A4 en la Nube';
+        }
+      };
+    }
+  }
+
+  async function cargarDesdeNube(claveSorteo = 'DEFAULT') {
+    try {
+      const r = await window.BingoApi.call('apiCargarConfigDigitalA4', claveSorteo);
+      if (r && r.success && r.config) {
+        state = Object.assign({}, DEFAULT_CFG, r.config);
+        pendingBgDataUrl = '';
+        bgImageObj = r.bgDataUrl ? await loadImgFromDataUrl(r.bgDataUrl) : null;
+      }
+      syncInputsFromState();
+    } catch (e) {
+      syncInputsFromState();
+    }
+  }
+
+  async function cargarEventosEnSelector() {
+    const sel = document.getElementById('da4-evento-sel');
+    if (!sel) return;
+    try {
+      const r = await window.BingoApi.call('apiListarFechasAdmin');
+      const fechas = (r && r.success && Array.isArray(r.data)) ? r.data : [];
+      sel.innerHTML = '<option value="DEFAULT">Plantilla General (Todos los sorteos)</option>' +
+        fechas.map(f => `<option value="${f}">${f}</option>`).join('');
+      sel.onchange = () => cargarDesdeNube(sel.value);
+    } catch (e) {}
+  }
+
+  function mount(containerId = 'adm-tab-digital-a4') {
+    const root = document.getElementById(containerId);
+    if (!root) return;
+    if (!mounted) {
+      root.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- CONTROLES -->
+          <div class="lg:col-span-5 bg-white rounded-3xl p-5 shadow-sm border border-slate-100 space-y-4">
+            <div>
+              <h3 class="font-black text-slate-800 text-base">Estudio Digital A4 (Canva / WhatsApp)</h3>
+              <p class="text-xs text-slate-500">Configura 1 a 4 cartones por hoja A4 con fondo completo o arte individual repetido.</p>
+            </div>
+
+            <div class="space-y-2">
+              <label class="text-[11px] font-black uppercase text-slate-500">Aplicar a Sorteo</label>
+              <select id="da4-evento-sel" class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-bold !mb-0">
+                <option value="DEFAULT">Plantilla General (Todos los sorteos)</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-[11px] font-black uppercase text-slate-500">Modo de Diseño</label>
+                <select id="da4-mode" class="w-full h-10 px-2.5 rounded-xl border border-slate-200 text-xs font-bold !mb-0">
+                  <option value="full_a4">Fondo A4 Completo (Flyer)</option>
+                  <option value="card_grid">1 Cartón Repetido en Grilla</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-[11px] font-black uppercase text-slate-500">Modalidad</label>
+                <select id="da4-modalidad" class="w-full h-10 px-2.5 rounded-xl border border-slate-200 text-xs font-bold !mb-0">
+                  <option value="75">75 Bolas (5×5)</option>
+                  <option value="90">90 Bolas (3×9)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="text-[11px] font-black uppercase text-slate-500">Distribución rápida A4 (1 a 4 cartones)</label>
+              <div class="grid grid-cols-2 gap-1.5">
+                ${Object.keys(PRESETS).map(k => `<button type="button" data-da4-preset="${k}">${PRESETS[k].label}</button>`).join('')}
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label class="flex-1 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs flex items-center justify-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-image"></i> Subir Arte Canva (PNG/JPG)
+                <input type="file" id="da4-bg-file" accept="image/png,image/jpeg" class="hidden">
+              </label>
+              <button type="button" id="da4-clear-bg" title="Quitar fondo" class="px-3 h-10 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-600 hover:text-red-600 text-xs font-bold">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </div>
+
+            <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+              <p class="text-[11px] font-black uppercase text-indigo-700">1. Zona de cartones en la hoja A4 (%)</p>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <label>Izquierda X <input id="da4-area-x" type="range" min="0" max="40" step="0.5" class="w-full !mb-0"></label>
+                <label>Arriba Y <input id="da4-area-y" type="range" min="0" max="60" step="0.5" class="w-full !mb-0"></label>
+                <label>Ancho Zona <input id="da4-area-w" type="range" min="30" max="100" step="0.5" class="w-full !mb-0"></label>
+                <label>Alto Zona <input id="da4-area-h" type="range" min="25" max="100" step="0.5" class="w-full !mb-0"></label>
+                <label class="col-span-2">Separación entre cartones (mm) <input id="da4-gap" type="range" min="0" max="20" step="1" class="w-full !mb-0"></label>
+              </div>
+            </div>
+
+            <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+              <p class="text-[11px] font-black uppercase text-slate-700">2. Encuadre de números dentro de cada cartón (%)</p>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <label>Matriz X <input id="da4-mat-x" type="range" min="0" max="45" step="0.5" class="w-full !mb-0"></label>
+                <label>Matriz Y <input id="da4-mat-y" type="range" min="0" max="55" step="0.5" class="w-full !mb-0"></label>
+                <label>Ancho Matriz <input id="da4-mat-w" type="range" min="30" max="100" step="0.5" class="w-full !mb-0"></label>
+                <label>Alto Matriz <input id="da4-mat-h" type="range" min="30" max="100" step="0.5" class="w-full !mb-0"></label>
+              </div>
+              <div class="grid grid-cols-3 gap-2 pt-1">
+                <label class="text-[11px] font-bold">Núm (pt) <input id="da4-num-pt" type="number" class="w-full h-9 px-2 rounded-lg border !mb-0"></label>
+                <label class="text-[11px] font-bold">Color Núm <input id="da4-num-col" type="color" class="w-full h-9 rounded-lg border !mb-0"></label>
+                <label class="text-[11px] font-bold">Color BINGO <input id="da4-hdr-col" type="color" class="w-full h-9 rounded-lg border !mb-0"></label>
+              </div>
+              <div class="flex flex-wrap gap-3 pt-1 text-xs font-bold">
+                <label class="flex items-center gap-1.5"><input id="da4-show-hdr" type="checkbox"> Cabecera BINGO</label>
+                <label class="flex items-center gap-1.5"><input id="da4-show-cellbg" type="checkbox"> Fondo blanco celdas</label>
+                <label class="flex items-center gap-1.5"><input id="da4-show-id" type="checkbox"> Mostrar #ID</label>
+                <label class="flex items-center gap-1.5"><input id="da4-show-guides" type="checkbox"> Guías</label>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <label class="text-[11px] font-bold">ID X% <input id="da4-id-x" type="range" min="5" max="95" class="w-full !mb-0"></label>
+                <label class="text-[11px] font-bold">ID Y% <input id="da4-id-y" type="range" min="2" max="95" class="w-full !mb-0"></label>
+                <label class="text-[11px] font-bold">ID (pt) <input id="da4-id-pt" type="number" class="w-full h-8 px-2 rounded-lg border !mb-0"></label>
+              </div>
+              <input id="da4-id-col" type="hidden" value="#1e293b">
+              <input id="da4-orient" type="hidden" value="portrait">
+            </div>
+
+            <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+              <p class="text-[11px] font-black uppercase text-emerald-700">3. Capa Digital (Jugador, QR Vivo y Aviso)</p>
+              <div class="flex gap-4 text-xs font-bold">
+                <label class="flex items-center gap-1.5"><input id="da4-show-buyer" type="checkbox"> Barra Jugador</label>
+                <label class="flex items-center gap-1.5"><input id="da4-show-qr" type="checkbox"> QR Transmisión</label>
+              </div>
+              <div class="grid grid-cols-4 gap-2 text-[11px]">
+                <label>Barra Y% <input id="da4-buyer-y" type="range" min="0" max="90" class="w-full !mb-0"></label>
+                <label>QR X% <input id="da4-qr-x" type="range" min="2" max="90" class="w-full !mb-0"></label>
+                <label>QR Y% <input id="da4-qr-y" type="range" min="2" max="90" class="w-full !mb-0"></label>
+                <label>QR mm <input id="da4-qr-mm" type="number" min="10" max="40" class="w-full h-8 px-1.5 rounded-lg border !mb-0"></label>
+              </div>
+              <input id="da4-stream-url" type="text" placeholder="Link YouTube/Facebook Live para QR" class="w-full h-9 px-3 rounded-xl border text-xs !mb-0">
+              <input id="da4-notice" type="text" placeholder="Aviso inferior (WhatsApp para cantar BINGO)" class="w-full h-9 px-3 rounded-xl border text-xs !mb-0">
+            </div>
+
+            <div class="flex flex-col gap-2 pt-1">
+              <button type="button" id="da4-btn-test-pdf" class="w-full h-11 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-black text-xs">
+                Descargar PDF A4 de Prueba (Sin vender)
+              </button>
+              <button type="button" id="da4-btn-save" class="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs">
+                Guardar Diseño Digital A4 en la Nube
+              </button>
+            </div>
+          </div>
+
+          <!-- VISTA PREVIA A4 EN VIVO -->
+          <div class="lg:col-span-7 bg-slate-900 rounded-3xl p-5 flex flex-col items-center justify-start">
+            <div class="w-full flex items-center justify-between text-white/80 text-xs font-bold mb-3">
+              <span>Vista Previa Real · Hoja A4</span>
+              <span class="px-2.5 py-1 rounded-lg bg-white/10">Exactitud milimétrica para PDF</span>
+            </div>
+            <div class="w-full flex justify-center overflow-auto">
+              <canvas id="da4-canvas" class="max-w-full h-auto rounded-lg shadow-2xl border border-white/20 bg-white"></canvas>
+            </div>
+          </div>
+        </div>
+      `;
+      mounted = true;
+      bindControlEvents();
+    }
+    cargarEventosEnSelector();
+    cargarDesdeNube('DEFAULT');
+  }
+
+  /**
+   * Genera el PDF A4 final (reutilizable desde el Estudio o desde Vender -> Generar PDF).
+   * cartones: [{ id: 101, matriz: [[...]] }, ...]
+   */
+  async function generarPdfDigitalA4(cartones, meta = {}) {
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      throw new Error('Falta la librería jsPDF.');
+    }
+    let cfg = meta.configOverride || null;
+    let bgDataUrl = meta.bgDataUrlOverride || '';
+
+    if (!cfg) {
+      const r = await window.BingoApi.call('apiCargarConfigDigitalA4', meta.fechaSorteo || 'DEFAULT');
+      if (!r || !r.success || !r.config) return false;
+      cfg = Object.assign({}, DEFAULT_CFG, r.config);
+      bgDataUrl = r.bgDataUrl || '';
+    }
+
+    const page = getPageMm(cfg);
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: cfg.orientacion, unit: 'mm', format: 'a4' });
+    const perPage = Math.max(1, (Number(cfg.cols) || 1) * (Number(cfg.rows) || 1));
+    const qrDataUrl = (cfg.showStreamQr && (meta.streamUrl || cfg.streamUrl))
+      ? buildQrDataUrl(meta.streamUrl || cfg.streamUrl) : '';
+
+    const areaX = (cfg.areaX / 100) * page.w;
+    const areaY = (cfg.areaY / 100) * page.h;
+    const areaW = (cfg.areaW / 100) * page.w;
+    const areaH = (cfg.areaH / 100) * page.h;
+    const gap = Number(cfg.gapMm) || 0;
+    const cols = Math.max(1, Number(cfg.cols) || 1);
+    const rows = Math.max(1, Number(cfg.rows) || 1);
+    const cardW = (areaW - gap * (cols - 1)) / cols;
+    const cardH = (areaH - gap * (rows - 1)) / rows;
+    const imgType = bgDataUrl.includes('image/png') ? 'PNG' : 'JPEG';
+
+    for (let start = 0; start < cartones.length; start += perPage) {
+      if (start > 0) doc.addPage('a4', cfg.orientacion);
+      if (cfg.mode === 'full_a4' && bgDataUrl) {
+        doc.addImage(bgDataUrl, imgType, 0, 0, page.w, page.h);
+      }
+
+      const slice = cartones.slice(start, start + perPage);
+      slice.forEach((carton, i) => {
+        const r = Math.floor(i / cols);
+        const c = i % cols;
+        const cx = areaX + c * (cardW + gap);
+        const cy = areaY + r * (cardH + gap);
+
+        if (cfg.mode === 'card_grid' && bgDataUrl) {
+          doc.addImage(bgDataUrl, imgType, cx, cy, cardW, cardH);
+        }
+
+        const mx = cx + (cfg.matX / 100) * cardW;
+        const my = cy + (cfg.matY / 100) * cardH;
+        const mw = (cfg.matW / 100) * cardW;
+        const mh = (cfg.matH / 100) * cardH;
+
+        const is90 = cfg.modalidad === '90' || (carton.matriz && carton.matriz.length === 3);
+        const gCols = is90 ? 9 : 5;
+        const gRows = is90 ? 3 : 5;
+        const headerH = (!is90 && cfg.showHeaderBingo) ? (mh / (gRows + 1)) : 0;
+        const gridY = my + headerH;
+        const gridH = mh - headerH;
+        const cellW = mw / gCols;
+        const cellH = gridH / gRows;
+
+        if (!is90 && cfg.showHeaderBingo) {
+          doc.setFillColor(cfg.headerColor);
+          doc.rect(mx, my, mw, headerH, 'F');
+          doc.setTextColor('#ffffff');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(Math.max(10, Number(cfg.numSizePt) || 14));
+          ['B', 'I', 'N', 'G', 'O'].forEach((ltr, col) => {
+            doc.text(ltr, mx + col * cellW + cellW / 2, my + headerH * 0.68, { align: 'center' });
+          });
+        }
+
+        doc.setDrawColor(cfg.cellBorderColor);
+        doc.setLineWidth(0.35);
+        for (let gr = 0; gr < gRows; gr++) {
+          for (let gc = 0; gc < gCols; gc++) {
+            const x0 = mx + gc * cellW;
+            const y0 = gridY + gr * cellH;
+            if (cfg.showCellBg) {
+              doc.setFillColor('#ffffff');
+              doc.rect(x0, y0, cellW, cellH, 'FD');
+            } else {
+              doc.rect(x0, y0, cellW, cellH, 'S');
+            }
+            const val = carton.matriz && carton.matriz[gr] ? carton.matriz[gr][gc] : '';
+            if (val !== '' && val !== null && val !== undefined) {
+              doc.setTextColor(cfg.numColor);
+              doc.setFont('helvetica', 'bold');
+              doc.setFontSize(Number(cfg.numSizePt) || 14);
+              doc.text(String(val), x0 + cellW / 2, y0 + cellH * 0.64, { align: 'center' });
+            }
+          }
+        }
+
+        if (cfg.showId) {
+          doc.setTextColor(cfg.idColor);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(Number(cfg.idSizePt) || 10);
+          doc.text('#' + String(carton.id).padStart(4, '0'), cx + (cfg.idX / 100) * cardW, cy + (cfg.idY / 100) * cardH, { align: 'center' });
+        }
+      });
+
+      if (cfg.showBuyerBar) {
+        const by = (cfg.buyerY / 100) * page.h;
+        doc.setFillColor('#0f172a');
+        doc.rect(10, by, page.w - 20, 9, 'F');
+        doc.setTextColor('#ffffff');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.5);
+        const line = `JUGADOR: ${meta.comprador || 'Cliente'}   ·   SORTEO: ${meta.fechaSorteo || ''}`;
+        doc.text(line, 14, by + 6);
+      }
+
+      if (qrDataUrl) {
+        const qx = (cfg.qrX / 100) * page.w;
+        const qy = (cfg.qrY / 100) * page.h;
+        const qSize = Number(cfg.qrMm) || 18;
+        doc.addImage(qrDataUrl, 'PNG', qx, qy, qSize, qSize);
+      }
+
+      if (cfg.noticeText) {
+        doc.setTextColor('#334155');
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.text(cfg.noticeText, 10, page.h - 5);
+      }
+    }
+
+    const nombreArchivo = `BingoPro_A4_${String(meta.comprador || 'Cartones').replace(/\s+/g, '_')}.pdf`;
+    doc.save(nombreArchivo);
+    return true;
+  }
+
+  window.BingoDigitalA4 = {
+    mount: mount,
+    generarPdfDigitalA4: generarPdfDigitalA4
+  };
+})();
