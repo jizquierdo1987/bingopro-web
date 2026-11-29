@@ -131,7 +131,7 @@
             }
 
             .nav::before {
-                content: "🎱 Bingo App";
+                content: "🎱 BingoPro";
                 display: block;
                 font-size: 1.2rem;
                 font-weight: 900;
@@ -482,3 +482,5 @@ body.theme-dark .bingo-cell.is-free {
     background-color: #e2e8f0 !important;
     color: #334155 !important;
 }
+
+body.theme-dark .text-emerald-700 { color: #34d399 !important; }

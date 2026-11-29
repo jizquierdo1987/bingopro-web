@@ -638,7 +638,7 @@
           </div>
 
           <!-- VISTA PREVIA A4 EN VIVO -->
-          <div class="lg:col-span-7 bg-slate-900 rounded-3xl p-5 flex flex-col items-center justify-start">
+          <div class="lg:col-span-7 bg-slate-900 rounded-3xl p-5 flex flex-col items-center justify-start" lg:sticky lg:top-4 self-start>
             <div class="w-full flex items-center justify-between text-white/80 text-xs font-bold mb-3">
               <span>Vista Previa Real · Hoja A4</span>
               <span class="px-2.5 py-1 rounded-lg bg-white/10">Exactitud milimétrica para PDF</span>
