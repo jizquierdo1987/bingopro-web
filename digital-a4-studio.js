@@ -49,6 +49,7 @@
     streamUrl: 'https://youtube.com/@appnexo',
     noticeText: 'Canta BINGO enviando captura al WhatsApp oficial del organizador.',
     showGuides: true,
+    deliveryMode: 'drive_link', // 'drive_link' | 'direct_download' | 'ambos'
     bgFileId: ''
   };
 
@@ -313,6 +314,7 @@
 
   function syncInputsFromState() {
     const map = {
+      'da4-delivery': state.deliveryMode,
       'da4-mode': state.mode,
       'da4-modalidad': state.modalidad,
       'da4-orient': state.orientacion,
@@ -373,6 +375,7 @@
     });
 
     const strFields = [
+      ['da4-delivery', 'deliveryMode'],
       ['da4-mode', 'mode'], ['da4-modalidad', 'modalidad'],
       ['da4-orient', 'orientacion'], ['da4-num-col', 'numColor'],
       ['da4-hdr-col', 'headerColor'], ['da4-id-col', 'idColor'],
@@ -523,6 +526,15 @@
               <label class="text-[11px] font-black uppercase text-slate-500">Aplicar a Sorteo</label>
               <select id="da4-evento-sel" class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-bold !mb-0">
                 <option value="DEFAULT">Plantilla General (Todos los sorteos)</option>
+              </select>
+            </div>
+
+            <div class="space-y-1">
+              <label class="text-[11px] font-black uppercase text-slate-500">Entrega al Vender (WhatsApp)</label>
+              <select id="da4-delivery" class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-bold !mb-0">
+                <option value="drive_link">Enlace Google Drive (en mensaje WhatsApp)</option>
+                <option value="direct_download">Descarga directa PDF (para adjuntar)</option>
+                <option value="ambos">Ambos (Link Drive + Descarga PDF)</option>
               </select>
             </div>
 
@@ -778,9 +790,30 @@
       }
     }
 
-    const nombreArchivo = `BingoPro_A4_${String(meta.comprador || 'Cartones').replace(/\s+/g, '_')}.pdf`;
-    doc.save(nombreArchivo);
-    return true;
+   const nombreArchivo = meta.fileName || `BingoPro_A4_${String(meta.comprador || 'Cartones').replace(/\s+/g, '_')}.pdf`;
+    const mode = cfg.deliveryMode || 'drive_link';
+
+    if (!meta.returnResult) {
+      doc.save(nombreArchivo);
+      return true;
+    }
+
+    if (mode === 'direct_download' || mode === 'ambos') {
+      doc.save(nombreArchivo);
+    }
+
+    let pdfBase64 = '';
+    if (mode === 'drive_link' || mode === 'ambos') {
+      const dataUri = doc.output('datauristring');
+      pdfBase64 = dataUri.split(',')[1] || '';
+    }
+
+    return {
+      ok: true,
+      deliveryMode: mode,
+      pdfBase64: pdfBase64,
+      fileName: nombreArchivo
+    };
   }
 
   window.BingoDigitalA4 = {

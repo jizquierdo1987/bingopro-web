@@ -724,9 +724,7 @@
                 <button onclick="setModoAdmin(6)" id="btn-adm6" class="tab-btn tab-inactive text-[10px] py-2 px-1 bg-transparent flex-shrink-0 whitespace-nowrap text-orange-600">Físicos</button>
                 <button type="button" onclick="setModoAdmin(7)" id="btn-adm7" class="tab-btn tab-inactive text-[10px] py-2 px-1 bg-transparent flex-shrink-0 whitespace-nowrap text-green-600">Digital A4</button>
             </div>
-            
-            <!-- SUB-VISTA ADMIN 1: INVENTARIO -->
-            <!-- SUB-VISTA ADMIN 1: INVENTARIO + CONFIGURACIÓN REGIONAL + EDITOR DE SORTEO ACTIVO -->
+
             <!-- SUB-VISTA ADMIN 1: INVENTARIO EN 2 COLUMNAS EN ESCRITORIO -->
             <div id="adm-estandar" class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
                 <div class="inv-desktop-grid">
@@ -768,6 +766,7 @@
                                         <option value="canva_calibrado">🎨 Arte Canva Calibrado (Estudio de Imprenta)</option>
                                         <option value="fondo_propio">🖼️ Plantilla Fondo Propio (Solo Números)</option>
                                         <option value="slides">🎨 Google Slides (Plantillas)</option>
+                                        <option value="digital_a4">📄 Estudio Digital A4 (Canva 1-4/Hoja)</option>
                                     </select>
                                 </div>
                                 <div>
@@ -940,6 +939,7 @@
                                         <option value="canva_calibrado">🎨 Arte Canva Calibrado (Estudio de Imprenta)</option>
                                         <option value="fondo_propio">🖼️ Plantilla Fondo Propio</option>
                                         <option value="slides">🎨 Google Slides</option>
+                                        <option value="digital_a4">📄 Estudio Digital A4 (Canva 1-4/Hoja)</option>
                                     </select>
                                 </div>
                             </div>
@@ -3171,17 +3171,57 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
                         let partes = fechaBingo.split('/');
                         fechaBingo = partes[0] + ' de ' + meses[parseInt(partes[1]) - 1] + ' ' + partes[2];
                     }
-
-                    const textoMensaje = "Hola " + nomW + ", tus cartones de bingo oficial para el " + fechaBingo + " a las " + horaBingo + ": " + r.linkCarton + "\n\n📢 ¡Únete a nuestro Canal Oficial para ver los números en vivo!: https://whatsapp.com/channel/0029VbBxZcF8PgsGSjJNtA3G";
-                    const waUrl = "https://wa.me/" + numW + "?text=" + encodeURIComponent(textoMensaje);
-                    let timeLeft = 10;
-                    b.disabled = false;
-                    b.style.background = '#16a34a'; 
                     
-                    const updateBtn = function() { 
-                        b.innerHTML = '<i class="fa-brands fa-whatsapp text-3xl animate-bounce"></i> Enviar Ahora (' + timeLeft + 's)'; 
-                    };
-                    updateBtn();
+                    if (r && r.success) {
+                        const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+                        let fechaBingo = r.fecha;
+                        let horaBingo = r.hora;
+
+                        if (fechaBingo && fechaBingo.includes('/')) {
+                            let partes = fechaBingo.split('/');
+                            fechaBingo = partes[0] + ' de ' + meses[parseInt(partes[1]) - 1] + ' ' + partes[2];
+                        }
+
+                        // --- BLOQUE NUEVO INSERTADO AQUÍ ---
+                        if (r.usarDigitalA4 && window.BingoDigitalA4) {
+                            b.innerHTML = '<span class="loader border-t-white"></span> Diseñando PDF A4...';
+                            const pdfOut = await window.BingoDigitalA4.generarPdfDigitalA4(r.cartonesDigitalA4 || [], {
+                                comprador: nomW,
+                                fechaSorteo: f,
+                                streamUrl: r.linkQrVideo || '',
+                                fileName: `Cartones_${r.cant}_${numW}_${r.trx}.pdf`,
+                                returnResult: true
+                            });
+
+                            if (pdfOut && pdfOut.ok && (pdfOut.deliveryMode === 'drive_link' || pdfOut.deliveryMode === 'ambos')) {
+                                b.innerHTML = '<span class="loader border-t-white"></span> Subiendo PDF a Drive...';
+                                const up = await call('apiSubirPdfDigitalA4', {
+                                    pdfBase64: pdfOut.pdfBase64,
+                                    nombreArchivo: pdfOut.fileName,
+                                    trx: r.trx
+                                });
+                                if (up && up.success && up.url) {
+                                    r.linkCarton = up.url;
+                                }
+                            }
+                        }
+
+                        // --- ÚNICA LÍNEA REEMPLAZADA (antes línea 3184) ---
+                        const detalleEntrega = r.linkCarton
+                            ? (": " + r.linkCarton)
+                            : ". Te adjunto el archivo PDF oficial aquí mismo.";
+                        const textoMensaje = "Hola " + nomW + ", tus cartones de bingo oficial para el " + fechaBingo + " a las " + horaBingo + detalleEntrega + "\n\n📢 ¡Únete a nuestro Canal Oficial para ver los números en vivo!: https://whatsapp.com/channel/0029VbBxZcF8PgsGSjJNtA3G";
+
+                        // --- DESDE AQUÍ TODO QUEDA IGUAL QUE ANTES ---
+                        const waUrl = "https://wa.me/" + numW + "?text=" + encodeURIComponent(textoMensaje);
+                        let timeLeft = 10;
+                        b.disabled = false;
+                        b.style.background = '#16a34a'; 
+                    
+                        const updateBtn = function() { 
+                            b.innerHTML = '<i class="fa-brands fa-whatsapp text-3xl animate-bounce"></i> Enviar Ahora (' + timeLeft + 's)'; 
+                        };
+                        updateBtn();
 
                     b.onclick = function() {
                         clearInterval(countdownInterval);
