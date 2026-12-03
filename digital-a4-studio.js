@@ -719,17 +719,19 @@ if (btnVisualPro) {
               </label>
             </div>
 
-            <div class="flex items-center gap-2">
-                          <button type="button" id="da4-btn-visual-pro" class="w-full h-10 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-700 hover:to-indigo-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-md transition">
+            <div class="space-y-2">
+              <button type="button" id="da4-btn-visual-pro" class="w-full h-10 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-700 hover:to-indigo-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-md transition">
                 <i class="fa-solid fa-wand-magic-sparkles"></i> Abrir Estudio Visual Pro (Tipo Canva)
               </button>
-              <label class="flex-1 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs flex items-center justify-center gap-2 cursor-pointer">
-                <i class="fa-solid fa-image"></i> Subir Arte Canva (PNG/JPG)
-                <input type="file" id="da4-bg-file" accept="image/png,image/jpeg" class="hidden">
-              </label>
-              <button type="button" id="da4-clear-bg" title="Quitar fondo" class="px-3 h-10 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-600 hover:text-red-600 text-xs font-bold">
-                <i class="fa-solid fa-trash"></i>
-              </button>
+              <div class="flex items-center gap-2">
+                <label class="flex-1 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap px-3">
+                  <i class="fa-solid fa-image"></i> Subir Arte Canva (PNG/JPG)
+                  <input type="file" id="da4-bg-file" accept="image/png,image/jpeg" class="hidden">
+                </label>
+                <button type="button" id="da4-clear-bg" title="Quitar fondo" class="px-3 h-10 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-600 hover:text-red-600 text-xs font-bold shrink-0">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </div>
             </div>
 
             <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
@@ -814,6 +816,22 @@ if (btnVisualPro) {
     cargarEventosEnSelector();
     cargarDesdeNube('DEFAULT');
   }
+
+  function drawVectorStarPdf(doc, cx, cy, outerR, colorHex) {
+  const innerR = outerR * 0.42;
+  const pts = [];
+  for (let i = 0; i < 10; i++) {
+    const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+    const r = i % 2 === 0 ? outerR : innerR;
+    pts.push([cx + Math.cos(ang) * r, cy + Math.sin(ang) * r]);
+  }
+  const segs = [];
+  for (let i = 1; i < pts.length; i++) {
+    segs.push([pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]]);
+  }
+  doc.setFillColor(colorHex || '#1d4ed8');
+  doc.lines(segs, pts[0][0], pts[0][1], [1, 1], 'F', true);
+}
 
   async function generarPdfDigitalA4(cartones, meta = {}) {
     if (!window.jspdf || !window.jspdf.jsPDF) {
@@ -916,10 +934,15 @@ if (btnVisualPro) {
               doc.rect(x0, y0, cellW, cellH, 'S');
             }
             if (!vacia) {
-              doc.setTextColor(cfg.numColor);
-              doc.setFont('helvetica', 'bold');
-              doc.setFontSize(autoMaxPt);
-              doc.text(String(val), x0 + cellW / 2, y0 + cellH * 0.64, { align: 'center' });
+              const strVal = String(val).trim();
+              if (strVal === '★' || strVal === '*' || (!is90 && gr === 2 && gc === 2 && strVal.toUpperCase() === 'FREE')) {
+                drawVectorStarPdf(doc, x0 + cellW / 2, y0 + cellH / 2, Math.min(cellW, cellH) * 0.34, cfg.headerColor || '#1d4ed8');
+              } else {
+                doc.setTextColor(cfg.numColor);
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(autoMaxPt);
+                doc.text(strVal, x0 + cellW / 2, y0 + cellH * 0.64, { align: 'center' });
+              }
             }
           }
         }
