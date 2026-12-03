@@ -1151,163 +1151,173 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
         }
 
         async function vender() {
-            const f = document.getElementById('s-fecha').value;
-            const p = document.getElementById('s-paquete').value;
-            const multi = document.getElementById('s-multi').value;
-            if (!f || !p) return showT('Datos incompletos', true);
+    const f = document.getElementById('s-fecha').value;
+    const p = document.getElementById('s-paquete').value;
+    const multi = document.getElementById('s-multi').value;
+    if (!f || !p) return showT('Datos incompletos', true);
 
-            let idC = "", numW = "", nomW = "";
-            if (App.modo == 1) {
-                let rawTel = document.getElementById('r-tel').value;
-                numW = rawTel.replace(/\D/g, '');
-                nomW = document.getElementById('r-nom').value.trim();
-                if (!nomW || nomW.length < 2) return showT('El Nombre del cliente es obligatorio', true);
-            } else {
-                if (!App.cli) return showT('Busca a un cliente primero', true);
-                idC = App.cli.id;
-                numW = String(App.cli.telefono).replace(/\D/g, '');
-                nomW = App.cli.nombre;
+    let idC = "", numW = "", nomW = "";
+    if (App.modo == 1) {
+        let rawTel = document.getElementById('r-tel').value;
+        numW = rawTel.replace(/\D/g, '');
+        nomW = document.getElementById('r-nom').value.trim();
+        if (!nomW || nomW.length < 2) return showT('El Nombre del cliente es obligatorio', true);
+    } else {
+        if (!App.cli) return showT('Busca a un cliente primero', true);
+        idC = App.cli.id;
+        numW = String(App.cli.telefono).replace(/\D/g, '');
+        nomW = App.cli.nombre;
+    }
+
+    if (numW.startsWith('0')) { return showT('Quita el 0 inicial.', true); }
+    if (numW.startsWith('593')) {
+        if (numW.length !== 12) return showT('WhatsApp Ecuador inválido.', true);
+    } else {
+        if (numW.length < 10 || numW.length > 15) return showT('WhatsApp inválido.', true);
+    }
+
+    const b = document.getElementById('b-vender');
+    const o = b.innerHTML;
+    b.innerHTML = '<span class="loader border-t-white"></span> Generando PDF...';
+    b.disabled = true;
+
+    let trxCreadaSinEntrega = null;
+    const revertirSiFalla = async (msgError) => {
+        if (trxCreadaSinEntrega) {
+            try { await call('apiAnularTransaccion', trxCreadaSinEntrega); } catch (_) {}
+            trxCreadaSinEntrega = null;
+        }
+        showT(msgError, true);
+        b.onclick = vender;
+        b.innerHTML = o;
+        b.style.background = '';
+        b.disabled = false;
+    };
+
+    try {
+        const r = await call('venderCarton', {
+            fechaBingo: f,
+            cantidad: p,
+            numPaquetes: multi,
+            clienteId: idC,
+            vendedorId: App.user.id,
+            pin: App.user.pin || document.getElementById('login-pass').value,
+            vendedorNombre: App.user.nombre,
+            clienteNombre: nomW,
+            clienteTelefono: numW,
+            numerosSuerte: document.getElementById('s-suerte') ? document.getElementById('s-suerte').value : '',
+            montoPersonalizado: ''
+        });
+
+        if (r && r.success) {
+            const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+            let fechaBingo = r.fecha;
+            let horaBingo = r.hora;
+
+            if (fechaBingo && fechaBingo.includes('/')) {
+                let partes = fechaBingo.split('/');
+                fechaBingo = partes[0] + ' de ' + meses[parseInt(partes[1]) - 1] + ' ' + partes[2];
             }
 
-            if (numW.startsWith('0')) { return showT('Quita el 0 inicial.', true); }
-            if (numW.startsWith('593')) {
-                if (numW.length !== 12) return showT('WhatsApp Ecuador inválido.', true);
-            } else {
-                if (numW.length < 10 || numW.length > 15) return showT('WhatsApp inválido.', true);
-            }
-
-            const b = document.getElementById('b-vender');
-            const o = b.innerHTML;
-            b.innerHTML = '<span class="loader border-t-white"></span> Generando PDF...';
-            b.disabled = true;
-
-            try {
-                const r = await call('venderCarton', {
-                    fechaBingo: f,
-                    cantidad: p,
-                    numPaquetes: multi,
-                    clienteId: idC,
-                    vendedorId: App.user.id,
-                    pin: App.user.pin || document.getElementById('login-pass').value,
-                    vendedorNombre: App.user.nombre,
-                    clienteNombre: nomW,
-                    clienteTelefono: numW,
-                    numerosSuerte: document.getElementById('s-suerte') ? document.getElementById('s-suerte').value : '',
-                    montoPersonalizado: ''
+            if (r.usarDigitalA4) {
+                trxCreadaSinEntrega = r.trx;
+                if (!window.BingoDigitalA4) {
+                    return await revertirSiFalla('Error: no cargó digital-a4-studio.js. Recarga la página.');
+                }
+                b.innerHTML = '<span class="loader border-t-white"></span> Diseñando PDF A4...';
+                const pdfOut = await window.BingoDigitalA4.generarPdfDigitalA4(r.cartonesDigitalA4 || [], {
+                    comprador: nomW,
+                    fechaSorteo: f,
+                    streamUrl: r.linkQrVideo || '',
+                    fileName: `Cartones_${r.cant}_${numW}_${r.trx}.pdf`,
+                    returnResult: true
                 });
 
-                if (r && r.success) {
-                    const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-                    let fechaBingo = r.fecha;
-                    let horaBingo = r.hora;
+                if (!pdfOut || !pdfOut.ok) {
+                    return await revertirSiFalla('No se encontró diseño Digital A4 guardado. Abre Admin - Digital A4 y pulsa Guardar.');
+                }
 
-                    if (fechaBingo && fechaBingo.includes('/')) {
-                        let partes = fechaBingo.split('/');
-                        fechaBingo = partes[0] + ' de ' + meses[parseInt(partes[1]) - 1] + ' ' + partes[2];
+                if (pdfOut.deliveryMode === 'drive_link' || pdfOut.deliveryMode === 'ambos') {
+                    b.innerHTML = '<span class="loader border-t-white"></span> Subiendo PDF a Drive...';
+                    const up = await call('apiSubirPdfDigitalA4', {
+                        pdfBase64: pdfOut.pdfBase64,
+                        nombreArchivo: pdfOut.fileName,
+                        trx: r.trx
+                    });
+                    if (up && up.success && up.url) {
+                        r.linkCarton = up.url;
+                    } else {
+                        return await revertirSiFalla('Error subiendo PDF A4 a Drive: ' + (up && up.message ? up.message : 'Sin respuesta del servidor'));
                     }
+                }
+                trxCreadaSinEntrega = null;
+            }
 
-                    if (r.usarDigitalA4) {
-                      if (!window.BingoDigitalA4) {
-                          showT('Error: no cargó digital-a4-studio.js. Recarga la página.', true);
-                          return;
-                      }
-                      b.innerHTML = '<span class="loader border-t-white"></span> Diseñando PDF A4...';
-                      const pdfOut = await window.BingoDigitalA4.generarPdfDigitalA4(r.cartonesDigitalA4 || [], {
-                          comprador: nomW,
-                          fechaSorteo: f,
-                          streamUrl: r.linkQrVideo || '',
-                          fileName: `Cartones_${r.cant}_${numW}_${r.trx}.pdf`,
-                          returnResult: true
-                      });
+            const detalleEntrega = r.linkCarton
+                ? (": " + r.linkCarton)
+                : ". Te adjunto el archivo PDF oficial aquí mismo.";
+            const textoMensaje = "Hola " + nomW + ", tus cartones de bingo oficial para el " + fechaBingo + " a las " + horaBingo + detalleEntrega + "\n\n📢 ¡Únete a nuestro Canal Oficial para ver los números en vivo!: https://whatsapp.com/channel/0029VbBxZcF8PgsGSjJNtA3G";
 
-                      if (!pdfOut || !pdfOut.ok) {
-                          showT('No se encontró diseño Digital A4 guardado. Abre Admin - Digital A4 y pulsa Guardar.', true);
-                          return;
-                      }
+            const waUrl = "https://wa.me/" + numW + "?text=" + encodeURIComponent(textoMensaje);
+            let timeLeft = 10;
+            b.disabled = false;
+            b.style.background = '#16a34a';
 
-                      if (pdfOut.deliveryMode === 'drive_link' || pdfOut.deliveryMode === 'ambos') {
-                          b.innerHTML = '<span class="loader border-t-white"></span> Subiendo PDF a Drive...';
-                          const up = await call('apiSubirPdfDigitalA4', {
-                              pdfBase64: pdfOut.pdfBase64,
-                              nombreArchivo: pdfOut.fileName,
-                              trx: r.trx
-                          });
-                          if (up && up.success && up.url) {
-                              r.linkCarton = up.url;
-                          } else {
-                              showT('Error subiendo PDF A4 a Drive: ' + (up && up.message ? up.message : 'Sin respuesta del servidor'), true);
-                              return;
-                          }
-                      }
-                  }
+            const updateBtn = function() {
+                b.innerHTML = '<i class="fa-brands fa-whatsapp text-3xl animate-bounce"></i> Enviar Ahora (' + timeLeft + 's)';
+            };
+            updateBtn();
 
-                    const detalleEntrega = r.linkCarton
-                        ? (": " + r.linkCarton)
-                        : ". Te adjunto el archivo PDF oficial aquí mismo.";
-                    const textoMensaje = "Hola " + nomW + ", tus cartones de bingo oficial para el " + fechaBingo + " a las " + horaBingo + detalleEntrega + "\n\n📢 ¡Únete a nuestro Canal Oficial para ver los números en vivo!: https://whatsapp.com/channel/0029VbBxZcF8PgsGSjJNtA3G";
+            b.onclick = function() {
+                clearInterval(countdownInterval);
+                let a = document.createElement('a');
+                a.href = waUrl;
+                a.target = '_blank';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
 
-                    const waUrl = "https://wa.me/" + numW + "?text=" + encodeURIComponent(textoMensaje);
-                    let timeLeft = 10;
-                    b.disabled = false;
-                    b.style.background = '#16a34a';
+                document.getElementById('s-fecha').value = '';
+                document.getElementById('r-tel').value = '';
+                document.getElementById('r-nom').value = '';
+                document.getElementById('s-paquete').classList.add('hidden');
+                document.getElementById('div-multi-pack').style.display = 'none';
+                document.getElementById('s-multi').value = '1';
+                if (document.getElementById('s-suerte')) document.getElementById('s-suerte').value = '';
+                limpiarC();
 
-                    const updateBtn = function() {
-                        b.innerHTML = '<i class="fa-brands fa-whatsapp text-3xl animate-bounce"></i> Enviar Ahora (' + timeLeft + 's)';
-                    };
+                b.onclick = vender;
+                b.innerHTML = o;
+                b.style.background = '';
+                setTimeout(function() { go('v-dash'); }, 1000);
+            };
+
+            countdownInterval = setInterval(async function() {
+                timeLeft--;
+                if (timeLeft > 0) {
                     updateBtn();
-
-                    b.onclick = function() {
-                        clearInterval(countdownInterval);
-                        let a = document.createElement('a');
-                        a.href = waUrl;
-                        a.target = '_blank';
-                        document.body.appendChild(a);
-                        a.click();
-                        document.body.removeChild(a);
-
-                        document.getElementById('s-fecha').value = '';
-                        document.getElementById('r-tel').value = '';
-                        document.getElementById('r-nom').value = '';
-                        document.getElementById('s-paquete').classList.add('hidden');
-                        document.getElementById('div-multi-pack').style.display = 'none';
-                        document.getElementById('s-multi').value = '1';
-                        if (document.getElementById('s-suerte')) document.getElementById('s-suerte').value = '';
-                        limpiarC();
-
-                        b.onclick = vender;
-                        b.innerHTML = o;
-                        b.style.background = '';
-                        setTimeout(function() { go('v-dash'); }, 1000);
-                    };
-
-                    countdownInterval = setInterval(async function() {
-                        timeLeft--;
-                        if (timeLeft > 0) {
-                            updateBtn();
-                        } else {
-                            clearInterval(countdownInterval);
-                            b.disabled = true;
-                            b.style.background = '#ef4444';
-                            b.innerHTML = '<span class="loader border-t-white"></span> Anulando venta...';
-                            await call('apiAnularTransaccion', r.trx);
-                            showT('Venta Anulada por inactividad.', true);
-                            b.onclick = vender;
-                            b.innerHTML = o;
-                            b.style.background = '';
-                            b.disabled = false;
-                        }
-                    }, 1000);
                 } else {
-                    showT(r ? r.message : 'Error al vender', true);
+                    clearInterval(countdownInterval);
+                    b.disabled = true;
+                    b.style.background = '#ef4444';
+                    b.innerHTML = '<span class="loader border-t-white"></span> Anulando venta...';
+                    await call('apiAnularTransaccion', r.trx);
+                    showT('Venta Anulada por inactividad.', true);
+                    b.onclick = vender;
                     b.innerHTML = o;
+                    b.style.background = '';
                     b.disabled = false;
                 }
-            } catch (e) {
-                showT("Error de conexión", true);
-                b.innerHTML = o;
-                b.disabled = false;
-            }
+            }, 1000);
+        } else {
+            showT(r ? r.message : 'Error al vender', true);
+            b.innerHTML = o;
+            b.disabled = false;
         }
+    } catch (e) {
+        await revertirSiFalla('Error al procesar la venta: ' + (e && e.message ? e.message : 'Conexión interrumpida'));
+    }
+}
     
 
         function setModoAdmin(m) { 
