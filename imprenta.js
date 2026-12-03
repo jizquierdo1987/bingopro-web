@@ -64,6 +64,107 @@
             }
             actualizarPreviewCalibrador();
         }
+        function aplicarRangoSugeridoImprenta(nuevoFin) {
+    const elFin = document.getElementById('af-fin');
+    if (!elFin) return;
+    elFin.value = nuevoFin;
+    actualizarPreviewCalibrador();
+    showT(`Rango ajustado hasta #${nuevoFin} para llenar pliegos exactos`);
+}
+
+function calcularAprovechamientoYRangoImprenta(cfg) {
+    const el = document.getElementById('af-waste-info');
+    if (!el) return;
+
+    const perSheet = Math.max(1, cfg.cols * cfg.rows);
+    const totalArea = cfg.pageW * cfg.pageH;
+    const usedArea = perSheet * cfg.cardW * cfg.cardH;
+    const pctPapel = Math.min(100, (usedArea / totalArea) * 100);
+
+    const inicio = parseInt(document.getElementById('af-inicio')?.value, 10) || 1;
+    const fin = parseInt(document.getElementById('af-fin')?.value, 10) || 1;
+    const cant = Math.max(0, fin - inicio + 1);
+    const pliegos = cant > 0 ? Math.ceil(cant / perSheet) : 0;
+    const sobrantes = pliegos * perSheet - cant;
+
+    let avisoHtml = `<div>📐 Aprovechamiento del pliego: <b>${pctPapel.toFixed(1)}%</b> · <b>${pliegos} pliego(s)</b> para ${cant} cartones.</div>`;
+
+    if (cant > 0 && sobrantes > 0) {
+        const finAbajo = inicio + (Math.max(1, pliegos - 1) * perSheet) - 1;
+        const finArriba = inicio + (pliegos * perSheet) - 1;
+        const btns = [];
+        if (pliegos > 1) {
+            btns.push(`<button type="button" onclick="aplicarRangoSugeridoImprenta(${finAbajo})" class="underline font-black text-emerald-700">Ajustar a ${finAbajo - inicio + 1} (${pliegos - 1} pliegos)</button>`);
+        }
+        btns.push(`<button type="button" onclick="aplicarRangoSugeridoImprenta(${finArriba})" class="underline font-black text-indigo-700">Completar ${finArriba - inicio + 1} (${pliegos} pliegos)</button>`);
+        avisoHtml += `<div class="mt-1 text-amber-800">⚠️ Quedan <b>${sobrantes} espacio(s) vacío(s)</b> en el último pliego. ${btns.join(' · ')}</div>`;
+    } else if (cant > 0) {
+        avisoHtml += `<div class="mt-1 text-emerald-700 font-bold">✅ Cero desperdicio: todos los pliegos salen completos.</div>`;
+    }
+
+    el.innerHTML = avisoHtml;
+}
+
+function optimizarPliegoInteligente() {
+    const paper = document.getElementById('af-paper').value;
+    let rawW = 297, rawH = 420;
+    if (paper === 'CUSTOM') {
+        rawW = parseFloat(document.getElementById('af-w-mm').value) || 330;
+        rawH = parseFloat(document.getElementById('af-h-mm').value) || 480;
+    } else if (PAPER_SIZES_MM[paper]) {
+        rawW = PAPER_SIZES_MM[paper].w;
+        rawH = PAPER_SIZES_MM[paper].h;
+    }
+
+    const margin = Math.max(0, parseFloat(document.getElementById('af-margin').value) || 0);
+    const gap = Math.max(0, parseFloat(document.getElementById('af-gap').value) || 0);
+    const mod = document.getElementById('af-prev-mod')?.value || '75';
+
+    // Usa el tamaño deseado (o el estándar según modalidad 75/90)
+    let targetW = parseFloat(document.getElementById('af-target-w')?.value) || (mod === '90' ? 130 : 95);
+    let targetH = parseFloat(document.getElementById('af-target-h')?.value) || (mod === '90' ? 65 : 135);
+
+    // Si hay arte de Canva cargado, respeta su proporción exacta manteniendo el ancho objetivo
+    if (ImprentaState.canvaImgObj && ImprentaState.canvaImgObj.width > 0) {
+        const ratio = ImprentaState.canvaImgObj.height / ImprentaState.canvaImgObj.width;
+        targetH = Math.round(targetW * ratio);
+        if (document.getElementById('af-target-h')) document.getElementById('af-target-h').value = targetH;
+    }
+
+    const candidatos = [
+        { orient: 'portrait',  pw: Math.min(rawW, rawH), ph: Math.max(rawW, rawH) },
+        { orient: 'landscape', pw: Math.max(rawW, rawH), ph: Math.min(rawW, rawH) }
+    ];
+
+    let mejor = null;
+    candidatos.forEach((cand) => {
+        const usableW = cand.pw - 2 * margin;
+        const usableH = cand.ph - 2 * margin;
+        const cols = Math.max(1, Math.min(12, Math.floor((usableW + gap) / (targetW + gap))));
+        const rows = Math.max(1, Math.min(12, Math.floor((usableH + gap) / (targetH + gap))));
+        const count = cols * rows;
+        const cardW = (usableW - (cols - 1) * gap) / cols;
+        const cardH = (usableH - (rows - 1) * gap) / rows;
+        const ratioReal = cardH / cardW;
+        const ratioObjetivo = targetH / targetW;
+        const distorsion = Math.abs(ratioReal - ratioObjetivo) / ratioObjetivo;
+        const usoPapel = (count * cardW * cardH) / (cand.pw * cand.ph);
+        // Prioriza mayor cantidad de cartones con menor distorsión respecto al diseño Canva
+        const score = count * 10 + usoPapel * 5 - distorsion * 8;
+
+        if (!mejor || score > mejor.score) {
+            mejor = { orient: cand.orient, cols, rows, count, usoPapel, score };
+        }
+    });
+
+    if (mejor) {
+        document.getElementById('af-orient').value = mejor.orient;
+        document.getElementById('af-cols').value = mejor.cols;
+        document.getElementById('af-rows').value = mejor.rows;
+        actualizarPreviewCalibrador();
+        showT(`⚡ Óptimo aplicado: ${mejor.count} cartones/pliego (${mejor.cols}×${mejor.rows} ${mejor.orient === 'landscape' ? 'Horizontal' : 'Vertical'})`);
+    }
+}
         function togglePanelQrFisicos() {
             const on = document.getElementById('af-qr-enable')?.checked || false;
             const pos = document.getElementById('af-qr-pos')?.value || 'frente';
@@ -198,6 +299,10 @@
                     finalImg.onload = () => {
                         ImprentaState.canvaImgObj = finalImg;
                         document.getElementById('lbl-canva-file').textContent = '✅ Arte Canva Cargado';
+                        const tw = parseFloat(document.getElementById('af-target-w')?.value) || 95;
+                        if (document.getElementById('af-target-h') && finalImg.width > 0) {
+                            document.getElementById('af-target-h').value = Math.round(tw * (finalImg.height / finalImg.width));
+                        }
                         actualizarPreviewCalibrador();
                         showT('🎨 Diseño de Canva cargado en el calibrador');
                     };
@@ -248,6 +353,7 @@
             const infoEl = document.getElementById('af-sheet-info');
             if (infoEl) {
                 infoEl.innerHTML = `<b>${cfg.cols * cfg.rows} cartones/pliego</b> (${cfg.pageW}×${cfg.pageH} mm) • Cartón: <b>${cfg.cardW.toFixed(1)} × ${cfg.cardH.toFixed(1)} mm</b>`;
+                calcularAprovechamientoYRangoImprenta(cfg);
             }
 
             const canvas = document.getElementById('af-cal-canvas');
