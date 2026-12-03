@@ -1206,28 +1206,40 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
                         fechaBingo = partes[0] + ' de ' + meses[parseInt(partes[1]) - 1] + ' ' + partes[2];
                     }
 
-                    if (r.usarDigitalA4 && window.BingoDigitalA4) {
-                        b.innerHTML = '<span class="loader border-t-white"></span> Diseñando PDF A4...';
-                        const pdfOut = await window.BingoDigitalA4.generarPdfDigitalA4(r.cartonesDigitalA4 || [], {
-                            comprador: nomW,
-                            fechaSorteo: f,
-                            streamUrl: r.linkQrVideo || '',
-                            fileName: `Cartones_${r.cant}_${numW}_${r.trx}.pdf`,
-                            returnResult: true
-                        });
+                    if (r.usarDigitalA4) {
+                      if (!window.BingoDigitalA4) {
+                          showT('Error: no cargó digital-a4-studio.js. Recarga la página.', true);
+                          return;
+                      }
+                      b.innerHTML = '<span class="loader border-t-white"></span> Diseñando PDF A4...';
+                      const pdfOut = await window.BingoDigitalA4.generarPdfDigitalA4(r.cartonesDigitalA4 || [], {
+                          comprador: nomW,
+                          fechaSorteo: f,
+                          streamUrl: r.linkQrVideo || '',
+                          fileName: `Cartones_${r.cant}_${numW}_${r.trx}.pdf`,
+                          returnResult: true
+                      });
 
-                        if (pdfOut && pdfOut.ok && (pdfOut.deliveryMode === 'drive_link' || pdfOut.deliveryMode === 'ambos')) {
-                            b.innerHTML = '<span class="loader border-t-white"></span> Subiendo PDF a Drive...';
-                            const up = await call('apiSubirPdfDigitalA4', {
-                                pdfBase64: pdfOut.pdfBase64,
-                                nombreArchivo: pdfOut.fileName,
-                                trx: r.trx
-                            });
-                            if (up && up.success && up.url) {
-                                r.linkCarton = up.url;
-                            }
-                        }
-                    }
+                      if (!pdfOut || !pdfOut.ok) {
+                          showT('No se encontró diseño Digital A4 guardado. Abre Admin - Digital A4 y pulsa Guardar.', true);
+                          return;
+                      }
+
+                      if (pdfOut.deliveryMode === 'drive_link' || pdfOut.deliveryMode === 'ambos') {
+                          b.innerHTML = '<span class="loader border-t-white"></span> Subiendo PDF a Drive...';
+                          const up = await call('apiSubirPdfDigitalA4', {
+                              pdfBase64: pdfOut.pdfBase64,
+                              nombreArchivo: pdfOut.fileName,
+                              trx: r.trx
+                          });
+                          if (up && up.success && up.url) {
+                              r.linkCarton = up.url;
+                          } else {
+                              showT('Error subiendo PDF A4 a Drive: ' + (up && up.message ? up.message : 'Sin respuesta del servidor'), true);
+                              return;
+                          }
+                      }
+                  }
 
                     const detalleEntrega = r.linkCarton
                         ? (": " + r.linkCarton)
