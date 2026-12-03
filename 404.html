@@ -1011,16 +1011,18 @@
                         </div>
 
                         <input type="file" id="af-canva-file" accept="image/*" class="hidden" onchange="cargarArteCanvaCalibrador(this)">
-                        <div class="flex gap-2 mb-3">
-                            <button type="button" onclick="abrirEstudioVisualFisicos()" class="w-full mb-3 h-10 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-700 hover:to-indigo-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-md transition">
+                        <div class="space-y-2 mb-3">
+                            <button type="button" onclick="abrirEstudioVisualFisicos()" class="w-full h-10 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-700 hover:to-indigo-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-md transition">
                                 <i class="fa-solid fa-wand-magic-sparkles"></i> Abrir Estudio Visual Pro (Textos, Formas, Logos y Encuadre Libre)
                             </button>
-                            <button type="button" onclick="document.getElementById('af-canva-file').click()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold h-10 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm transition">
-                                <i class="fa-solid fa-palette"></i> <span id="lbl-canva-file">Subir 1 Cartón de Canva (PNG/JPG)</span>
-                            </button>
-                            <button type="button" onclick="guardarCalibracionLocal()" title="Guardar medidas" class="bg-white border border-indigo-300 text-indigo-800 font-bold px-3 h-10 rounded-xl text-xs">
-                                <i class="fa-solid fa-floppy-disk"></i>
-                            </button>
+                            <div class="flex gap-2">
+                                <button type="button" onclick="document.getElementById('af-canva-file').click()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold h-10 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm transition">
+                                    <i class="fa-solid fa-palette"></i> <span id="lbl-canva-file">Subir 1 Cartón de Canva (PNG/JPG)</span>
+                                </button>
+                                <button type="button" onclick="guardarCalibracionLocal()" title="Guardar medidas" class="bg-white border border-indigo-300 text-indigo-800 font-bold px-3 h-10 rounded-xl text-xs shrink-0">
+                                    <i class="fa-solid fa-floppy-disk"></i>
+                                </button>
+                            </div>
                         </div>
 
                         <!-- LIENZO DE CALIBRACIÓN EN VIVO (ESCALA REAL) -->
