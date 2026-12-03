@@ -26,6 +26,8 @@ let App = { user: null, cli: null, inv: {}, modo: 1, modoAdm: 1, tipoGen: 'estan
         function irALoginDesdeLanding() {
             document.getElementById('v-landing').classList.add('hidden');
             document.getElementById('main-mobile-container').classList.remove('hidden');
+            document.getElementById('v-landing')?.classList.add('hidden');
+            document.getElementById('main-mobile-container')?.classList.remove('hidden');
             document.getElementById('v-login').style.display = 'flex';
             document.getElementById('v-login').classList.add('active');
             window.scrollTo(0, 0);
@@ -164,7 +166,12 @@ let App = { user: null, cli: null, inv: {}, modo: 1, modoAdm: 1, tipoGen: 'estan
             }
         }
 
-function iniciarApp() {
+function iniciarApp(vistaInicial = 'v-dash') {
+  const lp = document.getElementById('v-landing');
+  const appShell = document.getElementById('main-mobile-container');
+  if (lp) lp.classList.add('hidden');
+  if (appShell) appShell.classList.remove('hidden');
+
   document.getElementById('v-login').style.display = 'none';
   document.getElementById('v-login').classList.remove('active');
 
@@ -181,9 +188,9 @@ function iniciarApp() {
   document.body.classList.add('desktop-sidebar-on');
   document.getElementById('nav').style.display = 'flex';
   document.getElementById('d-name').textContent = App.user.nombre + (App.org ? ` (${App.org.codigo})` : '');
-  loadD();
 
-  if (App.user.rol && App.user.rol.trim().toLowerCase() === 'administrador') {
+  const esAdmin = Boolean(App.user.rol && App.user.rol.trim().toLowerCase() === 'administrador');
+  if (esAdmin) {
     document.getElementById('n-admin').classList.remove('hidden');
     aplicarPermisosPlan(); // Activa o esconde botones según lo que pagó la organización
   } else {
@@ -191,7 +198,16 @@ function iniciarApp() {
   }
 
   cargarPatronesMemoria();
-  go('v-dash');
+
+  const savedAdmTab = parseInt(sessionStorage.getItem('bingo_last_adm_tab') || '1', 10);
+  if (esAdmin && savedAdmTab >= 1 && savedAdmTab <= 7) {
+    App.modoAdm = savedAdmTab;
+  }
+
+  const target = (vistaInicial && vistaInicial !== 'v-superadmin' && document.getElementById(vistaInicial) && (vistaInicial !== 'v-admin' || esAdmin))
+    ? vistaInicial
+    : 'v-dash';
+  go(target);
 }
 
 // Oculta o habilita pestañas del Administrador según el plan que le configuraste
@@ -956,6 +972,10 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
             
             let targetNav = v === 'v-admin' ? 'n-admin' : 'n-' + v.split('-')[1];
             let navElement = document.getElementById(targetNav);
+
+            if (v && v.startsWith('v-') && v !== 'v-login' && v !== 'v-landing') {
+              sessionStorage.setItem('bingo_last_view', v);
+            }
             if(navElement) navElement.classList.add('active'); 
             
             if(v === 'v-sell') loadF(); 
@@ -1321,7 +1341,8 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
     
 
         function setModoAdmin(m) { 
-            App.modoAdm = m; 
+            App.modoAdm = m;
+            sessionStorage.setItem('bingo_last_adm_tab', String(m)); 
             document.getElementById('btn-adm1').className = m==1 ? 'tab-btn tab-active text-[10px] py-2 px-1 flex-shrink-0 whitespace-nowrap' : 'tab-btn tab-inactive text-[10px] py-2 px-1 bg-transparent flex-shrink-0 whitespace-nowrap'; 
             document.getElementById('btn-adm2').className = m==2 ? 'tab-btn tab-active text-[10px] py-2 px-1 flex-shrink-0 whitespace-nowrap' : 'tab-btn tab-inactive text-[10px] py-2 px-1 bg-transparent flex-shrink-0 whitespace-nowrap'; 
             document.getElementById('btn-adm3').className = m==3 ? 'tab-btn tab-active text-[10px] py-2 px-1 flex-shrink-0 whitespace-nowrap' : 'tab-btn tab-inactive text-[10px] py-2 px-1 bg-transparent flex-shrink-0 whitespace-nowrap'; 
@@ -1506,7 +1527,7 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
             const sR = document.getElementById('ar-fecha-filtro'); 
             sR.innerHTML = '<option value="TODAS">Todas las fechas históricas</option>'; 
             for(let i=0; i<r.length; i++) sR.innerHTML += '<option value="' + r[i] + '">' + r[i] + '</option>';
-            cargarReportes(); 
+            if (App.modoAdm === 3) cargarReportes(); 
         }
 
         function cerrarModalFreeze() { 
@@ -1802,6 +1823,9 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
             if (window.BingoApi) {
                 window.BingoApi.clearSession();
             }
+            sessionStorage.removeItem('bingo_last_view');
+            sessionStorage.removeItem('bingo_last_adm_tab');
+            if (window.BingoApi && window.BingoApi.setToken) window.BingoApi.setToken('');
 
             pausarAutoCaller();
             App.user = null;
@@ -1880,3 +1904,33 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
             });
             showT('Actualizando historial...');
         }
+async function restaurarSesionAlCargar() {
+  const tok = window.BingoApi && window.BingoApi.getToken ? window.BingoApi.getToken() : '';
+  if (!tok) return; // Sin sesión previa: muestra landing normal
+
+  const lp = document.getElementById('v-landing');
+  const appShell = document.getElementById('main-mobile-container');
+  if (lp) lp.classList.add('hidden');
+  if (appShell) appShell.classList.remove('hidden');
+
+  try {
+    const res = await window.BingoApi.call('authMe');
+    if (res && res.success) {
+      App.esSuperAdmin = Boolean(res.esSuperAdmin);
+      App.user = res.vendedor;
+      App.org = res.org || null;
+      const ultimaVista = sessionStorage.getItem('bingo_last_view') || 'v-dash';
+      iniciarApp(ultimaVista);
+    } else if (res && res.code === 'UNAUTHORIZED') {
+      window.BingoApi.setToken('');
+    }
+  } catch (e) {
+    if (typeof showT === 'function') {
+      showT('Conexión inestable al restaurar sesión. Recarga en unos segundos.', true);
+    }
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  restaurarSesionAlCargar();
+});

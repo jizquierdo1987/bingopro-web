@@ -429,6 +429,7 @@ function optimizarPliegoInteligente() {
                 const etiquetaTam = cPerPiece > 1 ? 'Pieza' : 'Cartón';
                 infoEl.innerHTML = `${resumenCapacidad} (${cfg.pageW}×${cfg.pageH} mm) • ${etiquetaTam}: <b>${wCm} × ${hCm} cm</b> (${cfg.cardW.toFixed(1)}×${cfg.cardH.toFixed(1)} mm) • <b>${equiv}</b>`;
             }
+            calcularAprovechamientoYRangoImprenta(cfg);
 
             const canvas = document.getElementById('af-cal-canvas');
             if (!canvas || cfg.cardW <= 5 || cfg.cardH <= 5) return;

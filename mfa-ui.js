@@ -122,11 +122,18 @@
           btn.disabled = true;
           btn.textContent = 'Verificando...';
 
-          const conf = await window.BingoApi.call('mfaSetupConfirm', loginRes.pendingToken, code);
-          if (conf && conf.success) {
-            showRecoveryCodesModal(conf.recoveryCodes || [], () => resolve(conf));
-          } else {
-            err.textContent = conf ? conf.message : 'Código inválido.';
+          try {
+            const conf = await window.BingoApi.call('mfaSetupConfirm', loginRes.pendingToken, code);
+            if (conf && conf.success) {
+              showRecoveryCodesModal(conf.recoveryCodes || [], () => resolve(conf));
+            } else {
+              err.textContent = conf ? conf.message : 'Código inválido.';
+              err.classList.remove('hidden');
+              btn.disabled = false;
+              btn.textContent = 'Activar y entrar';
+            }
+          } catch (e) {
+            err.textContent = 'Error temporal de conexión con el servidor. Intenta de nuevo.';
             err.classList.remove('hidden');
             btn.disabled = false;
             btn.textContent = 'Activar y entrar';
@@ -165,13 +172,20 @@
         btn.disabled = true;
         btn.textContent = 'Validando...';
 
-        const r = await window.BingoApi.call('mfaVerifyLogin', loginRes.pendingToken, inp.value.trim());
-        if (r && r.success) {
-          closeModal();
-          if (r.recoveryWarning && typeof window.showT === 'function') window.showT(r.recoveryWarning);
-          resolve(r);
-        } else {
-          err.textContent = r ? r.message : 'Código inválido.';
+        try {
+          const r = await window.BingoApi.call('mfaVerifyLogin', loginRes.pendingToken, inp.value.trim());
+          if (r && r.success) {
+            closeModal();
+            if (r.recoveryWarning && typeof window.showT === 'function') window.showT(r.recoveryWarning);
+            resolve(r);
+          } else {
+            err.textContent = r ? r.message : 'Código inválido.';
+            err.classList.remove('hidden');
+            btn.disabled = false;
+            btn.textContent = 'Verificar';
+          }
+        } catch (e) {
+          err.textContent = 'Error temporal de conexión con el servidor. Intenta pulsar Verificar de nuevo.';
           err.classList.remove('hidden');
           btn.disabled = false;
           btn.textContent = 'Verificar';
@@ -217,12 +231,19 @@
         btn.disabled = true;
         btn.textContent = 'Confirmando...';
 
-        const r = await window.BingoApi.call('mfaVerifyStepUp', inp.value.trim());
-        if (r && r.success) {
-          closeModal();
-          resolve(true);
-        } else {
-          err.textContent = r ? r.message : 'Código incorrecto.';
+        try {
+          const r = await window.BingoApi.call('mfaVerifyStepUp', inp.value.trim());
+          if (r && r.success) {
+            closeModal();
+            resolve(true);
+          } else {
+            err.textContent = r ? r.message : 'Código incorrecto.';
+            err.classList.remove('hidden');
+            btn.disabled = false;
+            btn.textContent = 'Autorizar';
+          }
+        } catch (e) {
+          err.textContent = 'Error temporal de conexión con el servidor. Intenta pulsar Autorizar de nuevo.';
           err.classList.remove('hidden');
           btn.disabled = false;
           btn.textContent = 'Autorizar';

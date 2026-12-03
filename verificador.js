@@ -215,6 +215,14 @@
             document.getElementById('v-desktop-sala').classList.add('hidden');
         }
 
+        function cambiarColorSala() {
+            const hColor = document.getElementById('d-color-header')?.value;
+            const mColor = document.getElementById('d-color-marker')?.value;
+            if (hColor) document.documentElement.style.setProperty('--color-header', hColor);
+            if (mColor) document.documentElement.style.setProperty('--color-marker', mColor);
+            actUI();
+        }
+
         function toggleDesktopSection(wrapId, iconId) {
             const wrap = document.getElementById(wrapId);
             const icon = document.getElementById(iconId);

@@ -2,17 +2,40 @@
   const TOKEN_KEY = "bingopro_session_token";
   let idleTimer = null;
 
+  const RETRYABLE_ACTIONS = new Set([
+    "health", "authMe", "verificarCredencialesSaaS", "mfaSetupInit", "mfaVerifyLogin",
+    "obtenerDatosDashboard", "apiObtenerProgresoGlobal", "obtenerDatosInventario",
+    "apiListarFechasAdmin", "apiObtenerVendedores", "apiListarSorteosVendidos",
+    "apiCargarConfigDigitalA4", "apiGuardarConfigDigitalA4", "apiCargarCalibracionImprenta",
+    "apiListarDisenosVisuales", "apiCargarDisenoVisual", "apiListarOrganizacionesSaaS",
+    "apiListarSolicitudesComercialesSaaS", "apiListarFuentesDrive", "apiObtenerFuenteBase64Drive",
+    "apiObtenerReportes", "apiCargarCartonesParaVerificar", "buscarCliente"
+  ]);
+
+  const SLOW_ACTIONS = new Set([
+    "apiCrearSorteo", "apiGenerarJson75AppNexo", "apiGenerarJson90AppNexo",
+    "apiCrearOrganizacionSaaS", "apiReservarYObtenerCartonesFisicos",
+    "apiSubirPdfDigitalA4", "apiGuardarConfigDigitalA4", "venderCarton"
+  ]);
+
   function getToken() {
-    return sessionStorage.getItem(TOKEN_KEY) || "";
+    return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || "";
   }
 
   function setToken(tok) {
-    if (tok) sessionStorage.setItem(TOKEN_KEY, tok);
-    else sessionStorage.removeItem(TOKEN_KEY);
+    if (tok) {
+      localStorage.setItem(TOKEN_KEY, tok);
+      sessionStorage.setItem(TOKEN_KEY, tok);
+    } else {
+      localStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem("bingo_token");
+      sessionStorage.removeItem("bingo_token");
+    }
   }
 
   function clearSession() {
-    sessionStorage.removeItem(TOKEN_KEY);
+    setToken("");
     if (idleTimer) {
       clearTimeout(idleTimer);
       idleTimer = null;
@@ -36,7 +59,7 @@
     }, limit);
   }
 
-  ["click", "keydown", "touchstart"].forEach(ev => {
+  ["click", "keydown", "touchstart"].forEach((ev) => {
     window.addEventListener(ev, resetIdleTimer, { passive: true });
   });
 
@@ -46,49 +69,72 @@
       throw new Error("Configura API_BASE_URL en config.js");
     }
 
-    const resp = await fetch(baseUrl, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({
-        action: action,
-        token: getToken(),
-        args: args
-      })
-    });
+    const maxAttempts = RETRYABLE_ACTIONS.has(action) ? 3 : (action === "apiSubirPdfDigitalA4" ? 2 : 1);
+    const timeoutMs = SLOW_ACTIONS.has(action) ? 90000 : 45000;
+    let lastErr = null;
 
-    const text = await resp.text();
-    let data;
-    try {
-      data = JSON.parse(text);
-    } catch (e) {
-      throw new Error("Respuesta inválida del servidor API.");
-    }
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
-    // Guardar token en login directo o al completar MFA
-    if ((action === "verificarCredencialesSaaS" || action === "mfaSetupConfirm" || action === "mfaVerifyLogin") && data && data.success && data.token) {
-      setToken(data.token);
-      resetIdleTimer();
-    }
+      try {
+        const resp = await fetch(baseUrl, {
+          method: "POST",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: action,
+            token: getToken(),
+            args: args
+          }),
+          signal: controller ? controller.signal : undefined
+        });
+        if (timer) clearTimeout(timer);
 
-    // Intercepción automática de Step-Up MFA (HTTP 428 / STEP_UP_REQUIRED)
-    if (data && data.code === "STEP_UP_REQUIRED" && action !== "mfaVerifyStepUp") {
-      if (window.BingoMfa && typeof window.BingoMfa.promptStepUp === "function") {
-        const verified = await window.BingoMfa.promptStepUp(data.message);
-        if (verified) {
-          return apiCall(action, ...args);
+        const text = await resp.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch (e) {
+          throw new Error("Respuesta inválida del servidor API.");
         }
-        return { success: false, cancelled: true, message: "Acción cancelada por el usuario." };
+
+        if ((action === "verificarCredencialesSaaS" || action === "mfaSetupConfirm" || action === "mfaVerifyLogin") && data && data.success && data.token) {
+          setToken(data.token);
+          resetIdleTimer();
+        }
+
+        if (data && data.code === "STEP_UP_REQUIRED" && action !== "mfaVerifyStepUp") {
+          if (window.BingoMfa && typeof window.BingoMfa.promptStepUp === "function") {
+            const verified = await window.BingoMfa.promptStepUp(data.message);
+            if (verified) {
+              return apiCall(action, ...args);
+            }
+            return { success: false, cancelled: true, message: "Acción cancelada por el usuario." };
+          }
+        }
+
+        if (data && data.code === "UNAUTHORIZED") {
+          clearSession();
+          if (typeof window.ejecutarCerrarSesion === "function") {
+            window.ejecutarCerrarSesion(true);
+          }
+        }
+
+        return data;
+      } catch (err) {
+        if (timer) clearTimeout(timer);
+        lastErr = err && err.name === "AbortError"
+          ? new Error("Tiempo de espera agotado con el servidor.")
+          : err;
+        if (attempt < maxAttempts) {
+          await new Promise((res) => setTimeout(res, 800 * attempt));
+          continue;
+        }
       }
     }
 
-    if (data && data.code === "UNAUTHORIZED") {
-      clearSession();
-      if (typeof window.ejecutarCerrarSesion === "function") {
-        window.ejecutarCerrarSesion(true);
-      }
-    }
-
-    return data;
+    throw lastErr || new Error("Error de conexión con el servidor.");
   }
 
   window.BingoApi = {
