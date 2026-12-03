@@ -392,8 +392,9 @@ async function subirLogoOrganizadorUI(inputEl, hiddenInputId = 'ai-logo-free', l
   const origTxt = lbl ? lbl.textContent : 'Subir';
   if (lbl) lbl.textContent = 'Subiendo...';
 
+  let base64Reducido = '';
   try {
-    const base64Reducido = await new Promise((resolve, reject) => {
+    base64Reducido = await new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = (e) => {
         const img = new Image();
@@ -410,13 +411,20 @@ async function subirLogoOrganizadorUI(inputEl, hiddenInputId = 'ai-logo-free', l
           canvas.getContext('2d').drawImage(img, 0, 0, w, h);
           resolve(canvas.toDataURL('image/png'));
         };
-        img.onerror = reject;
+        img.onerror = () => reject(new Error('Formato no soportado. Usa PNG o JPG.'));
         img.src = e.target.result;
       };
-      reader.onerror = reject;
+      reader.onerror = () => reject(new Error('No se pudo leer el archivo seleccionado.'));
       reader.readAsDataURL(file);
     });
+  } catch (errImg) {
+    if (lbl) lbl.textContent = origTxt;
+    inputEl.value = '';
+    showT(errImg.message || 'Formato de imagen no válido (usa PNG o JPG)', true);
+    return;
+  }
 
+  try {
     const b64Clean = base64Reducido.split(',')[1];
     const r = await call('apiSubirLogoOrganizador', {
       base64Data: b64Clean,
@@ -432,11 +440,13 @@ async function subirLogoOrganizadorUI(inputEl, hiddenInputId = 'ai-logo-free', l
       showT('✅ Logo subido a Drive');
     } else {
       if (lbl) lbl.textContent = origTxt;
-      showT(r ? r.message : 'Error al subir logo', true);
+      showT(r ? r.message : 'Error del servidor al subir logo', true);
     }
-  } catch (err) {
+  } catch (errNet) {
     if (lbl) lbl.textContent = origTxt;
-    showT('No se pudo procesar la imagen', true);
+    showT('Error de conexión subiendo logo: ' + (errNet.message || errNet), true);
+  } finally {
+    inputEl.value = '';
   }
 }
 
@@ -1912,6 +1922,8 @@ async function restaurarSesionAlCargar() {
   const appShell = document.getElementById('main-mobile-container');
   if (lp) lp.classList.add('hidden');
   if (appShell) appShell.classList.remove('hidden');
+  const btnLogin = document.getElementById('btn-login');
+  if (btnLogin) { btnLogin.disabled = true; btnLogin.innerHTML = '<span class="loader border-t-white"></span> Restaurando sesión...'; }
 
   try {
     const res = await window.BingoApi.call('authMe');
@@ -1922,9 +1934,11 @@ async function restaurarSesionAlCargar() {
       const ultimaVista = sessionStorage.getItem('bingo_last_view') || 'v-dash';
       iniciarApp(ultimaVista);
     } else if (res && res.code === 'UNAUTHORIZED') {
+      if (btnLogin) { btnLogin.disabled = false; btnLogin.textContent = 'Ingresar'; }
       window.BingoApi.setToken('');
     }
   } catch (e) {
+    if (btnLogin) { btnLogin.disabled = false; btnLogin.textContent = 'Ingresar'; }
     if (typeof showT === 'function') {
       showT('Conexión inestable al restaurar sesión. Recarga en unos segundos.', true);
     }
