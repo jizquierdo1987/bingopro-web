@@ -341,6 +341,33 @@ function optimizarPliegoInteligente() {
             }
         }
 
+        function obtenerEquivalenciaTamanoCarton(wMm, hMm) {
+            const corto = Math.min(wMm, hMm);
+            const largo = Math.max(wMm, hMm);
+
+            const estandares = [
+                { nombre: '≈ A7 (⅛ de A4)',  s: 74,  l: 105 },
+                { nombre: '≈ A6 (¼ de A4)',  s: 105, l: 148 },
+                { nombre: '≈ A5 (½ de A4)',  s: 148, l: 210 },
+                { nombre: '≈ A4 (Hoja)',     s: 210, l: 297 },
+                { nombre: '≈ A3 (Doble A4)', s: 297, l: 420 }
+            ];
+
+            let mejor = null;
+            for (const est of estandares) {
+                const errS = Math.abs(corto - est.s) / est.s;
+                const errL = Math.abs(largo - est.l) / est.l;
+                const errMax = Math.max(errS, errL);
+                if (errMax <= 0.18 && (!mejor || errMax < mejor.err)) {
+                    mejor = { nombre: est.nombre, err: errMax };
+                }
+            }
+
+            if (mejor) return mejor.nombre;
+            if (largo / corto >= 1.75) return 'Formato Tira / Personalizado';
+            return 'Medida Personalizada';
+        }
+
         function actualizarPreviewCalibrador() {
             const cfg = obtenerConfigImprenta();
             document.getElementById('val-gx').textContent = (cfg.gx * 100).toFixed(1) + '%';
@@ -352,8 +379,10 @@ function optimizarPliegoInteligente() {
 
             const infoEl = document.getElementById('af-sheet-info');
             if (infoEl) {
-                infoEl.innerHTML = `<b>${cfg.cols * cfg.rows} cartones/pliego</b> (${cfg.pageW}×${cfg.pageH} mm) • Cartón: <b>${cfg.cardW.toFixed(1)} × ${cfg.cardH.toFixed(1)} mm</b>`;
-                calcularAprovechamientoYRangoImprenta(cfg);
+                const wCm = (cfg.cardW / 10).toFixed(1);
+                const hCm = (cfg.cardH / 10).toFixed(1);
+                const equiv = obtenerEquivalenciaTamanoCarton(cfg.cardW, cfg.cardH);
+                infoEl.innerHTML = `<b>${cfg.cols * cfg.rows} cartones/pliego</b> (${cfg.pageW}×${cfg.pageH} mm) • Cartón: <b>${wCm} × ${hCm} cm</b> (${cfg.cardW.toFixed(1)}×${cfg.cardH.toFixed(1)} mm) • <b>${equiv}</b>`;
             }
 
             const canvas = document.getElementById('af-cal-canvas');
