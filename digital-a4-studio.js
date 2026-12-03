@@ -504,6 +504,78 @@
       };
     }
 
+    const btnVisualPro = document.getElementById('da4-btn-visual-pro');
+if (btnVisualPro) {
+  btnVisualPro.onclick = () => {
+    if (!window.BingoVisualStudio) {
+      if (typeof window.showT === 'function') window.showT('Recarga la página para cargar Fabric.js', true);
+      return;
+    }
+    const page = getPageMm(state);
+    const isFull = state.mode === 'full_a4';
+    const cols = Math.max(1, parseInt(state.cols, 10) || 1);
+    const rows = Math.max(1, parseInt(state.rows, 10) || 1);
+    const areaW = (state.areaW / 100) * page.w;
+    const areaH = (state.areaH / 100) * page.h;
+    const gap = Number(state.gapMm) || 0;
+    const wMm = isFull ? page.w : (areaW - gap * (cols - 1)) / cols;
+    const hMm = isFull ? page.h : (areaH - gap * (rows - 1)) / rows;
+
+    const guides = isFull
+      ? {
+          grid: { x: state.areaX / 100, y: state.areaY / 100, w: state.areaW / 100, h: state.areaH / 100 },
+          qr: state.showStreamQr ? { mode: 'topleft', x: state.qrX / 100, y: state.qrY / 100, sizeRatio: (Number(state.qrMm) || 16) / page.w } : null
+        }
+      : {
+          grid: { x: state.matX / 100, y: state.matY / 100, w: state.matW / 100, h: state.matH / 100 },
+          id: state.showId ? { cx: state.idX / 100, cy: state.idY / 100 } : null
+        };
+
+    window.BingoVisualStudio.open({
+      title: isFull ? 'Estudio Visual Pro · Flyer A4 Completo' : 'Estudio Visual Pro · 1 Cartón Repetido',
+      subtitle: 'Edita textos, premios y logos, y mueve las cajas guía de encuadre',
+      widthMm: wMm,
+      heightMm: hMm,
+      bgDataUrl: pendingBgDataUrl || (bgImageObj ? bgImageObj.src : ''),
+      gridLabel: isFull ? 'ZONA DE CARTONES A4' : 'MATRIZ DE NÚMEROS',
+      guides: guides,
+      storageKey: 'bingoVisualProject_da4_' + state.mode,
+      onApply: async (res) => {
+        if (isFull) {
+          if (res.guides && res.guides.grid) {
+            state.areaX = Number((res.guides.grid.x * 100).toFixed(1));
+            state.areaY = Number((res.guides.grid.y * 100).toFixed(1));
+            state.areaW = Number((res.guides.grid.w * 100).toFixed(1));
+            state.areaH = Number((res.guides.grid.h * 100).toFixed(1));
+          }
+          if (res.guides && res.guides.qr) {
+            state.qrX = Number((res.guides.qr.x * 100).toFixed(1));
+            state.qrY = Number((res.guides.qr.y * 100).toFixed(1));
+            state.qrMm = Math.max(10, Math.round(res.guides.qr.sizeRatio * page.w));
+          }
+        } else {
+          if (res.guides && res.guides.grid) {
+            state.matX = Number((res.guides.grid.x * 100).toFixed(1));
+            state.matY = Number((res.guides.grid.y * 100).toFixed(1));
+            state.matW = Number((res.guides.grid.w * 100).toFixed(1));
+            state.matH = Number((res.guides.grid.h * 100).toFixed(1));
+          }
+          if (res.guides && res.guides.id) {
+            state.idX = Number((res.guides.id.cx * 100).toFixed(1));
+            state.idY = Number((res.guides.id.cy * 100).toFixed(1));
+          }
+        }
+        pendingBgDataUrl = res.dataUrl;
+        bgImageObj = await loadImgFromDataUrl(pendingBgDataUrl);
+        syncInputsFromState();
+        if (typeof window.showT === 'function') {
+          window.showT('✨ Diseño aplicado al Estudio Digital A4. Pulsa Guardar en la Nube para conservarlo.');
+        }
+      }
+    });
+  };
+}
+
     const btnTestPdf = document.getElementById('da4-btn-test-pdf');
     if (btnTestPdf) {
       btnTestPdf.onclick = () => {
@@ -648,6 +720,9 @@
             </div>
 
             <div class="flex items-center gap-2">
+                          <button type="button" id="da4-btn-visual-pro" class="w-full h-10 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-700 hover:to-indigo-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-md transition">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Abrir Estudio Visual Pro (Tipo Canva)
+              </button>
               <label class="flex-1 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs flex items-center justify-center gap-2 cursor-pointer">
                 <i class="fa-solid fa-image"></i> Subir Arte Canva (PNG/JPG)
                 <input type="file" id="da4-bg-file" accept="image/png,image/jpeg" class="hidden">

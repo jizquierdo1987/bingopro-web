@@ -899,3 +899,59 @@ function optimizarPliegoInteligente() {
                 btn.disabled = false;
             }
         }
+
+        function abrirEstudioVisualFisicos() {
+    if (!window.BingoVisualStudio) {
+        return showT('El Estudio Visual Pro aún no está cargado. Recarga la página.', true);
+    }
+    const cfg = obtenerConfigImprenta();
+    const guides = {
+        grid: { x: cfg.gx, y: cfg.gy, w: cfg.gw, h: cfg.gh },
+        id: cfg.showId ? { cx: cfg.idx, cy: cfg.idy } : null,
+        qr: (cfg.qrEnable && cfg.qrPos === 'frente')
+            ? { mode: 'center', cx: cfg.qrx, cy: cfg.qry, sizeRatio: cfg.qrMm / cfg.cardW }
+            : null
+    };
+
+    window.BingoVisualStudio.open({
+        title: `Estudio Visual Pro · Cartón Físico (${cfg.cardW.toFixed(0)}×${cfg.cardH.toFixed(0)} mm)`,
+        subtitle: 'Diseña textos, insignias y logos, y arrastra las cajas de Matriz, #ID y QR',
+        widthMm: cfg.cardW,
+        heightMm: cfg.cardH,
+        bgDataUrl: ImprentaState.canvaDataUrl || '',
+        gridLabel: 'MATRIZ DE NÚMEROS',
+        guides: guides,
+        storageKey: 'bingoVisualProject_fisicos_' + (App.org ? App.org.codigo : 'DEFAULT'),
+        onApply: (res) => {
+            if (res.guides && res.guides.grid) {
+                document.getElementById('cal-gx').value = (res.guides.grid.x * 100).toFixed(1);
+                document.getElementById('cal-gy').value = (res.guides.grid.y * 100).toFixed(1);
+                document.getElementById('cal-gw').value = (res.guides.grid.w * 100).toFixed(1);
+                document.getElementById('cal-gh').value = (res.guides.grid.h * 100).toFixed(1);
+            }
+            if (res.guides && res.guides.id) {
+                document.getElementById('cal-idx').value = (res.guides.id.cx * 100).toFixed(1);
+                document.getElementById('cal-idy').value = (res.guides.id.cy * 100).toFixed(1);
+            }
+            if (res.guides && res.guides.qr && document.getElementById('cal-qrx')) {
+                document.getElementById('cal-qrx').value = (res.guides.qr.cx * 100).toFixed(1);
+                document.getElementById('cal-qry').value = (res.guides.qr.cy * 100).toFixed(1);
+                document.getElementById('cal-qr-mm').value = Math.max(10, Math.round(res.guides.qr.sizeRatio * cfg.cardW));
+            }
+
+            ImprentaState.canvaFormat = 'JPEG';
+            ImprentaState.canvaDataUrl = res.dataUrl;
+            ImprentaState.canvaModificado = true;
+
+            const img = new Image();
+            img.onload = () => {
+                ImprentaState.canvaImgObj = img;
+                const lbl = document.getElementById('lbl-canva-file');
+                if (lbl) lbl.textContent = '✨ Diseño creado en Estudio Visual Pro';
+                actualizarPreviewCalibrador();
+                showT('✨ Diseño aplicado. Pulsa el ícono Guardar (💾) para subirlo a la nube.');
+            };
+            img.src = res.dataUrl;
+        }
+    });
+}
