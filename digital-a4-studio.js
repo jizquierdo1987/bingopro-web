@@ -608,6 +608,7 @@ if (btnVisualPro) {
           if (res && res.success) {
             if (res.bgFileId) state.bgFileId = res.bgFileId;
             pendingBgDataUrl = '';
+            renderScopeBadge(clave, clave === 'DEFAULT' ? 'default' : 'propio');
             if (typeof window.showT === 'function') window.showT(res.message);
           } else {
             if (typeof window.showT === 'function') window.showT(res ? res.message : 'Error al guardar', true);
@@ -622,6 +623,50 @@ if (btnVisualPro) {
     }
   }
 
+  function renderScopeBadge(claveSorteo, origen) {
+    const box = document.getElementById('da4-scope-badge');
+    if (!box) return;
+    box.classList.remove('hidden');
+
+    if (claveSorteo === 'DEFAULT') {
+      box.className = 'rounded-xl px-3 py-2 text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200';
+      box.innerHTML = '🌐 Editando <b>Plantilla General</b> (aplica a todos los sorteos sin diseño exclusivo).';
+      return;
+    }
+
+    if (origen === 'propio') {
+      box.className = 'rounded-xl px-3 py-2 text-[11px] font-bold bg-amber-50 text-amber-900 border border-amber-200 flex items-center justify-between gap-2';
+      box.innerHTML = `
+        <span>⚠️ <b>Diseño propio de esta fecha</b> (tiene prioridad sobre Plantilla General).</span>
+        <button type="button" id="da4-btn-reset-scope" class="shrink-0 px-2 py-1 rounded-lg bg-white hover:bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-black transition">
+          Usar General
+        </button>`;
+      const btnReset = document.getElementById('da4-btn-reset-scope');
+      if (btnReset) {
+        btnReset.onclick = async () => {
+          if (!confirm(`¿Quitar el diseño exclusivo de "${claveSorteo}" para que herede la Plantilla General?`)) return;
+          btnReset.disabled = true;
+          btnReset.textContent = '...';
+          try {
+            const res = await window.BingoApi.call('apiEliminarConfigDigitalA4', claveSorteo);
+            if (res && res.success) {
+              if (typeof window.showT === 'function') window.showT(res.message);
+              await cargarDesdeNube(claveSorteo);
+            } else if (typeof window.showT === 'function') {
+              window.showT(res ? res.message : 'No se pudo restablecer', true);
+            }
+          } catch (e) {
+            if (typeof window.showT === 'function') window.showT('Error de conexión al restablecer', true);
+          }
+        };
+      }
+      return;
+    }
+
+    box.className = 'rounded-xl px-3 py-2 text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200';
+    box.innerHTML = '✅ <b>Heredando Plantilla General</b> (si guardas aquí, crearás un diseño exclusivo para esta fecha).';
+  }
+
   async function cargarDesdeNube(claveSorteo = 'DEFAULT') {
     try {
       const r = await window.BingoApi.call('apiCargarConfigDigitalA4', claveSorteo);
@@ -629,9 +674,13 @@ if (btnVisualPro) {
         state = Object.assign({}, DEFAULT_CFG, r.config);
         pendingBgDataUrl = '';
         bgImageObj = r.bgDataUrl ? await loadImgFromDataUrl(r.bgDataUrl) : null;
+        renderScopeBadge(claveSorteo, r.origen || (claveSorteo === 'DEFAULT' ? 'default' : 'heredado'));
+      } else {
+        renderScopeBadge(claveSorteo, claveSorteo === 'DEFAULT' ? 'default' : 'heredado');
       }
       syncInputsFromState();
     } catch (e) {
+      renderScopeBadge(claveSorteo, claveSorteo === 'DEFAULT' ? 'default' : 'heredado');
       syncInputsFromState();
     }
   }
@@ -666,6 +715,7 @@ if (btnVisualPro) {
               <select id="da4-evento-sel" class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-bold !mb-0">
                 <option value="DEFAULT">Plantilla General (Todos los sorteos)</option>
               </select>
+              <div id="da4-scope-badge" class="hidden rounded-xl px-3 py-2 text-[11px] font-bold"></div>
             </div>
 
             <div class="space-y-1.5">
