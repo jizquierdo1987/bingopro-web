@@ -58,6 +58,73 @@
   let pendingBgDataUrl = '';
   let mounted = false;
 
+  // Caché local del diseño Digital A4 (memoria + sessionStorage, TTL 5 min)
+  const CACHE_TTL_MS = 5 * 60 * 1000;
+  const CACHE_PREFIX = 'da4_cfg_cache_v1_';
+  const memConfigCache = new Map();
+
+  function getOrgCacheScope() {
+    try {
+      return (window.App && window.App.org && window.App.org.codigo)
+        ? String(window.App.org.codigo).trim().toUpperCase()
+        : 'ORG';
+    } catch (e) {
+      return 'ORG';
+    }
+  }
+
+  function makeCacheKey(claveSorteo) {
+    return CACHE_PREFIX + getOrgCacheScope() + '_' + String(claveSorteo || 'DEFAULT').trim();
+  }
+
+  function getCachedConfig(claveSorteo) {
+    const key = makeCacheKey(claveSorteo);
+    const now = Date.now();
+    const mem = memConfigCache.get(key);
+    if (mem && (now - mem.ts) < CACHE_TTL_MS && mem.config) {
+      return mem;
+    }
+    if (mem) memConfigCache.delete(key);
+
+    try {
+      const raw = sessionStorage.getItem(key);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.config && (now - Number(parsed.ts || 0)) < CACHE_TTL_MS) {
+        memConfigCache.set(key, parsed);
+        return parsed;
+      }
+      sessionStorage.removeItem(key);
+    } catch (e) {}
+    return null;
+  }
+
+  function setCachedConfig(claveSorteo, cfgObj, bgDataUrl) {
+    if (!cfgObj) return;
+    const key = makeCacheKey(claveSorteo);
+    const entry = {
+      ts: Date.now(),
+      config: Object.assign({}, DEFAULT_CFG, cfgObj),
+      bgDataUrl: bgDataUrl || ''
+    };
+    memConfigCache.set(key, entry);
+    try {
+      sessionStorage.setItem(key, JSON.stringify(entry));
+    } catch (e) {
+      // Si sessionStorage excede cuota por imagen grande, conserva solo el caché en memoria
+    }
+  }
+
+  function clearConfigCache() {
+    memConfigCache.clear();
+    try {
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const k = sessionStorage.key(i);
+        if (k && k.startsWith(CACHE_PREFIX)) sessionStorage.removeItem(k);
+      }
+    } catch (e) {}
+  }
+
   const MOCK_75 = [
     [12, 24, 38, 49, 64],
     [5,  19, 41, 55, 71],
@@ -608,7 +675,10 @@ if (btnVisualPro) {
           });
           if (res && res.success) {
             if (res.bgFileId) state.bgFileId = res.bgFileId;
+            const bgActual = pendingBgDataUrl || (bgImageObj ? bgImageObj.src : '');
             pendingBgDataUrl = '';
+            clearConfigCache();
+            setCachedConfig(clave, state, bgActual);
             renderScopeBadge(clave, clave === 'DEFAULT' ? 'default' : 'propio');
             if (typeof window.showT === 'function') window.showT(res.message);
           } else {
@@ -651,6 +721,7 @@ if (btnVisualPro) {
           try {
             const res = await window.BingoApi.call('apiEliminarConfigDigitalA4', claveSorteo);
             if (res && res.success) {
+              clearConfigCache();
               if (typeof window.showT === 'function') window.showT(res.message);
               await cargarDesdeNube(claveSorteo);
             } else if (typeof window.showT === 'function') {
@@ -675,6 +746,7 @@ if (btnVisualPro) {
         state = Object.assign({}, DEFAULT_CFG, r.config);
         pendingBgDataUrl = '';
         bgImageObj = r.bgDataUrl ? await loadImgFromDataUrl(r.bgDataUrl) : null;
+        setCachedConfig(claveSorteo, state, r.bgDataUrl || '');
         renderScopeBadge(claveSorteo, r.origen || (claveSorteo === 'DEFAULT' ? 'default' : 'heredado'));
       } else {
         renderScopeBadge(claveSorteo, claveSorteo === 'DEFAULT' ? 'default' : 'heredado');
@@ -892,10 +964,18 @@ if (btnVisualPro) {
     let bgDataUrl = meta.bgDataUrlOverride || '';
 
     if (!cfg) {
-      const r = await window.BingoApi.call('apiCargarConfigDigitalA4', meta.fechaSorteo || 'DEFAULT');
-      if (!r || !r.success || !r.config) return false;
-      cfg = Object.assign({}, DEFAULT_CFG, r.config);
-      bgDataUrl = r.bgDataUrl || '';
+      const claveLookup = meta.fechaSorteo || 'DEFAULT';
+      const cached = !meta.forceRefresh ? getCachedConfig(claveLookup) : null;
+      if (cached && cached.config) {
+        cfg = Object.assign({}, DEFAULT_CFG, cached.config);
+        bgDataUrl = cached.bgDataUrl || '';
+      } else {
+        const r = await window.BingoApi.call('apiCargarConfigDigitalA4', claveLookup);
+        if (!r || !r.success || !r.config) return false;
+        cfg = Object.assign({}, DEFAULT_CFG, r.config);
+        bgDataUrl = r.bgDataUrl || '';
+        setCachedConfig(claveLookup, cfg, bgDataUrl);
+      }
     }
 
     const detect90 = cartones.some(c => c.matriz && c.matriz.length === 3);
@@ -1060,6 +1140,7 @@ if (btnVisualPro) {
 
   window.BingoDigitalA4 = {
     mount: mount,
-    generarPdfDigitalA4: generarPdfDigitalA4
+    generarPdfDigitalA4: generarPdfDigitalA4,
+    clearCache: clearConfigCache
   };
 })();

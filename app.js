@@ -24,8 +24,6 @@ let App = { user: null, cli: null, inv: {}, modo: 1, modoAdm: 1, tipoGen: 'estan
         }
 
         function irALoginDesdeLanding() {
-            document.getElementById('v-landing').classList.add('hidden');
-            document.getElementById('main-mobile-container').classList.remove('hidden');
             document.getElementById('v-landing')?.classList.add('hidden');
             document.getElementById('main-mobile-container')?.classList.remove('hidden');
             document.getElementById('v-login').style.display = 'flex';
@@ -1835,6 +1833,7 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
             }
             sessionStorage.removeItem('bingo_last_view');
             sessionStorage.removeItem('bingo_last_adm_tab');
+            if (window.BingoDigitalA4 && window.BingoDigitalA4.clearCache) window.BingoDigitalA4.clearCache();
             if (window.BingoApi && window.BingoApi.setToken) window.BingoApi.setToken('');
 
             pausarAutoCaller();
@@ -1851,6 +1850,8 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
             let views = document.querySelectorAll('.view');
             for (let i = 0; i < views.length; i++) views[i].classList.remove('active');
 
+            document.getElementById('v-landing')?.classList.add('hidden');
+            document.getElementById('main-mobile-container')?.classList.remove('hidden');
             document.getElementById('v-login').style.display = 'flex';
             document.getElementById('v-login').classList.add('active');
             document.getElementById('n-admin').classList.add('hidden');
@@ -1922,8 +1923,12 @@ async function restaurarSesionAlCargar() {
   const appShell = document.getElementById('main-mobile-container');
   if (lp) lp.classList.add('hidden');
   if (appShell) appShell.classList.remove('hidden');
+
   const btnLogin = document.getElementById('btn-login');
-  if (btnLogin) { btnLogin.disabled = true; btnLogin.innerHTML = '<span class="loader border-t-white"></span> Restaurando sesión...'; }
+  if (btnLogin) {
+    btnLogin.disabled = true;
+    btnLogin.innerHTML = '<span class="loader border-t-white"></span> Restaurando sesión...';
+  }
 
   try {
     const res = await window.BingoApi.call('authMe');
@@ -1934,8 +1939,10 @@ async function restaurarSesionAlCargar() {
       const ultimaVista = sessionStorage.getItem('bingo_last_view') || 'v-dash';
       iniciarApp(ultimaVista);
     } else if (res && res.code === 'UNAUTHORIZED') {
-      if (btnLogin) { btnLogin.disabled = false; btnLogin.textContent = 'Ingresar'; }
       window.BingoApi.setToken('');
+      if (btnLogin) { btnLogin.disabled = false; btnLogin.textContent = 'Ingresar'; }
+    } else {
+      if (btnLogin) { btnLogin.disabled = false; btnLogin.textContent = 'Ingresar'; }
     }
   } catch (e) {
     if (btnLogin) { btnLogin.disabled = false; btnLogin.textContent = 'Ingresar'; }

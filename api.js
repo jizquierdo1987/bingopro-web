@@ -70,7 +70,7 @@
     }
 
     const maxAttempts = RETRYABLE_ACTIONS.has(action) ? 3 : (action === "apiSubirPdfDigitalA4" ? 2 : 1);
-    const timeoutMs = SLOW_ACTIONS.has(action) ? 90000 : 45000;
+    const timeoutMs = SLOW_ACTIONS.has(action) ? 90000 : 20000;
     let lastErr = null;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -128,7 +128,7 @@
           ? new Error("Tiempo de espera agotado con el servidor.")
           : err;
         if (attempt < maxAttempts) {
-          await new Promise((res) => setTimeout(res, 800 * attempt));
+          await new Promise((res) => setTimeout(res, 600 * attempt));
           continue;
         }
       }
