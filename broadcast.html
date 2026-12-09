@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tablero Digital Broadcast - Bingo En Vivo</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="./config.js?v=1796850866550"></script>
-    <script src="./api.js?v=1796850866550"></script>
+    <script src="./config.js?v=1796852331152"></script>
+    <script src="./api.js?v=1796852331152"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Montserrat:wght@700;800;900&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="icon" type="image/png" href="./favicon.png?v=1796850866550">
-    <link rel="apple-touch-icon" href="./favicon.png?v=1796850866550">
+    <link rel="icon" type="image/png" href="./favicon.png?v=1796852331152">
+    <link rel="apple-touch-icon" href="./favicon.png?v=1796852331152">
 
     <style>
         :root {
@@ -206,7 +206,7 @@
 
             <!-- Derecha: Píldora Finalista + Mini Cartón de Figura -->
             <div class="col-span-12 sm:col-span-3 flex flex-col items-center sm:items-end justify-center relative">
-                <div id="finalistFloatingPill" onclick="openModal('finalistsModal')" class="cursor-pointer mb-1.5 px-3.5 py-1.5 rounded-2xl bg-neutral-700/90 hover:bg-neutral-800 text-white shadow-lg backdrop-blur-sm border border-white/15 flex items-center gap-2.5 transition-all z-20 max-w-[260px]">
+                <div id="finalistFloatingPill" onclick="handleTopStatusPillClick()" class="cursor-pointer mb-1.5 px-3.5 py-1.5 rounded-2xl bg-neutral-700/90 hover:bg-neutral-800 text-white shadow-lg backdrop-blur-sm border border-white/15 flex items-center gap-2.5 transition-all z-20 max-w-[260px]">
                     <span id="finalistDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
                     <div class="flex flex-col text-left leading-none">
                         <span id="finalistPillLabel" class="text-[11px] font-semibold text-gray-200">En espera de jugadas</span>
@@ -338,6 +338,21 @@
             </div>
         </div>
     </div>
+    <!-- BARRA FLOTANTE DE TEMPORIZADOR MINIMIZADO -->
+    <div id="claimMinimizedBar" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-[45] hidden items-center gap-3 px-4 py-2.5 rounded-2xl bg-neutral-950/95 border-2 border-amber-400 text-white shadow-2xl backdrop-blur-md">
+        <span id="claimMiniDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping shrink-0"></span>
+        <div class="flex items-center gap-2 text-xs sm:text-sm font-extrabold">
+            <span class="text-amber-300 uppercase tracking-wide">Reclamo en curso:</span>
+            <span id="claimMiniCountdown" class="font-mono text-base sm:text-lg font-black text-white bg-white/10 px-2 py-0.5 rounded-lg">02:00</span>
+        </div>
+        <button type="button" onclick="restoreClaimTimerModal()" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-xs uppercase shadow transition flex items-center gap-1.5">
+            <i class="fa-solid fa-hourglass-half"></i> Volver al Temporizador
+        </button>
+        <button type="button" onclick="continuarSinReclamo()" class="px-2.5 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-bold text-xs uppercase transition" title="Terminar espera y seguir sacando bolas">
+            Seguir sin reclamo
+        </button>
+    </div>
+
     <!-- OVERLAY DE CUENTA REGRESIVA PARA RECLAMO DE GANADOR (OBS / PROYECTOR) -->
     <div id="claimTimerModal" class="fixed inset-0 z-50 bg-neutral-950/92 backdrop-blur-md hidden items-center justify-center p-4">
         <div class="bg-gradient-to-b from-neutral-900 to-black border-2 border-amber-400/70 rounded-3xl max-w-2xl w-full p-6 sm:p-8 text-center text-white shadow-2xl space-y-4 relative">
@@ -395,8 +410,8 @@
                 <button type="button" onclick="addClaimSeconds(30)" class="px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-200 font-bold">
                     +30 seg
                 </button>
-                <button type="button" onclick="closeClaimTimerModal()" class="px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-300 font-bold">
-                    Minimizar
+                <button type="button" onclick="minimizeClaimTimerModal()" class="px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-300 font-bold" title="Oculta esta ventana manteniendo el reloj activo en una barra flotante">
+                    <i class="fa-solid fa-window-minimize mr-1"></i> Minimizar
                 </button>
                 <button type="button" onclick="cerrarFiguraSinRevelar()" class="px-3 py-1.5 rounded-lg bg-emerald-900/70 hover:bg-emerald-700 border border-emerald-500/40 text-emerald-200 font-bold" title="Marca la figura como ya premiada y pasa a la siguiente">
                     <i class="fa-solid fa-check-double mr-1"></i> Ya hubo ganador (Cerrar figura)
@@ -451,7 +466,7 @@
                         <button id="btnConfirmSingleWinner" onclick="markWinningPatternAsCompleted(false)" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wide shadow-lg flex items-center justify-center gap-2 transition">
                             <i class="fa-solid fa-square-check"></i> <span id="btnConfirmSingleWinnerText">Confirmar Ganador y Cerrar Figura</span>
                         </button>
-                        <button onclick="closeWinnerSplitView()" class="py-2.5 px-4 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-gray-200 font-bold text-xs sm:text-sm transition">
+                        <button id="btnSplitBack" onclick="closeWinnerSplitView(true)" class="py-2.5 px-4 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-gray-200 font-bold text-xs sm:text-sm transition">
                             Volver
                         </button>
                     </div>
@@ -820,6 +835,8 @@
             claimInterval: null,
             claimSecondsLeft: 0,
             claimPaused: false,
+            claimActive: false,
+            returnToClaimOnSplitClose: false,
             allCompletedWins: [],
             closedCompletedWins: [],
             orgCode: INIT_ORG_CODE,
@@ -1376,6 +1393,7 @@
             if (isNaN(num) || num < 1 || num > state.mode) return;
             if (state.drawnSet.has(num)) return showToast(`La bola #${num} ya salió.`);
 
+            if (state.claimActive) closeClaimTimerModal();
             state.drawnBalls.push(num);
             state.drawnSet.add(num);
             saveSessionBackup();
@@ -1901,12 +1919,25 @@
             if (state.currentWinners.length === 0) return showToast('Aún no hay ganador en la última bola.');
             renderMainBoard();
             renderCurrentWinnerInSplitView();
+            const btnBack = document.getElementById('btnSplitBack');
+            if (btnBack) {
+                btnBack.innerHTML = (state.claimActive && state.returnToClaimOnSplitClose)
+                    ? '<i class="fa-solid fa-hourglass-half mr-1 text-amber-400"></i> Volver al Temporizador'
+                    : 'Volver';
+            }
             const m = document.getElementById('winnerSplitModal');
             m.classList.remove('hidden'); m.classList.add('flex');
         }
-        function closeWinnerSplitView() {
+        function closeWinnerSplitView(shouldReturnToClaim = false) {
             const m = document.getElementById('winnerSplitModal');
             m.classList.add('hidden'); m.classList.remove('flex');
+            if (shouldReturnToClaim && state.claimActive && state.returnToClaimOnSplitClose) {
+                state.returnToClaimOnSplitClose = false;
+                restoreClaimTimerModal();
+            } else if (state.claimActive) {
+                state.returnToClaimOnSplitClose = false;
+                updateClaimMinimizedBar(true);
+            }
         }
         function selectWinnerTab(i) { state.selectedWinnerIndex = i; renderCurrentWinnerInSplitView(); }
         function renderCurrentWinnerIfOpen() { if (!document.getElementById('winnerSplitModal').classList.contains('hidden')) renderCurrentWinnerInSplitView(); }
@@ -2029,7 +2060,8 @@
             });
 
             saveSessionBackup();
-            closeWinnerSplitView();
+            closeClaimTimerModal();
+            closeWinnerSplitView(false);
             renderTopRightMiniPattern();
             renderPatternsModalContent();
             evaluateAllCards(false);
@@ -2081,7 +2113,10 @@
 
             stopAutoPlay();
             closeModal('verifierModal');
-            closeClaimTimerModal();
+            if (state.claimActive) {
+                state.returnToClaimOnSplitClose = true;
+                minimizeClaimTimerModal(true);
+            }
 
             const samePatternNow = state.currentWinners.filter(w => w.patternId === match.patternId && String(w.cardId) === String(match.cardId));
             if (samePatternNow.length === 0) {
@@ -2327,6 +2362,7 @@
         function confirmResetBoard() {
             pendingConfirmCb = () => {
                 stopAutoPlay();
+                closeClaimTimerModal();
                 state.drawnBalls = []; state.drawnSet.clear(); state.currentWinners = []; state.allCompletedWins = []; state.closedCompletedWins = []; state.currentFinalists = []; state.winnersHistoryLog = [];
                 clearSessionBackup();
                 renderMainBoard(); renderBottomBarStats(); evaluateAllCards(false);
@@ -2521,6 +2557,59 @@
             return `${mm}:${ss}`;
         }
 
+        function handleTopStatusPillClick() {
+            if (state.claimActive) {
+                restoreClaimTimerModal();
+            } else {
+                openModal('finalistsModal');
+            }
+        }
+
+        function updateClaimMinimizedBar(show) {
+            const bar = document.getElementById('claimMinimizedBar');
+            if (!bar) return;
+            if (show && state.claimActive) {
+                bar.classList.remove('hidden');
+                bar.classList.add('flex');
+                syncClaimCountdownDisplays();
+            } else {
+                bar.classList.add('hidden');
+                bar.classList.remove('flex');
+            }
+        }
+
+        function syncClaimCountdownDisplays() {
+            const txt = formatMMSS(state.claimSecondsLeft);
+            const disp = document.getElementById('claimCountdownDisplay');
+            const mini = document.getElementById('claimMiniCountdown');
+            const miniDot = document.getElementById('claimMiniDot');
+            const expired = state.claimSecondsLeft <= 0;
+
+            if (disp) {
+                disp.textContent = txt;
+                if (state.claimSecondsLeft <= 15) {
+                    disp.classList.remove('text-amber-400');
+                    disp.classList.add('text-red-500');
+                } else {
+                    disp.classList.remove('text-red-500');
+                    disp.classList.add('text-amber-400');
+                }
+            }
+            if (mini) {
+                mini.textContent = expired ? '00:00 (Fin)' : txt;
+                mini.className = expired
+                    ? 'font-mono text-base sm:text-lg font-black text-red-300 bg-red-900/60 px-2 py-0.5 rounded-lg'
+                    : (state.claimSecondsLeft <= 15
+                        ? 'font-mono text-base sm:text-lg font-black text-red-300 bg-red-900/40 px-2 py-0.5 rounded-lg'
+                        : 'font-mono text-base sm:text-lg font-black text-white bg-white/10 px-2 py-0.5 rounded-lg');
+            }
+            if (miniDot) {
+                miniDot.className = expired
+                    ? 'w-2.5 h-2.5 rounded-full bg-red-500 animate-ping shrink-0'
+                    : 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping shrink-0';
+            }
+        }
+
         function openClaimTimerModal() {
             if (state.currentWinners.length === 0) return;
             const lastBall = state.drawnBalls[state.drawnBalls.length - 1];
@@ -2541,27 +2630,23 @@
             }
 
             stopClaimCountdown();
+            state.claimActive = true;
+            state.returnToClaimOnSplitClose = false;
             state.claimSecondsLeft = Math.round(state.claimMinutes * 60);
             state.claimPaused = false;
             document.getElementById('claimExpiredBanner').classList.add('hidden');
-            document.getElementById('claimCountdownDisplay').classList.remove('text-red-500');
-            document.getElementById('claimCountdownDisplay').classList.add('text-amber-400');
-            document.getElementById('claimCountdownDisplay').textContent = formatMMSS(state.claimSecondsLeft);
             document.getElementById('btnPauseClaim').innerHTML = '<i class="fa-solid fa-pause mr-1"></i> Pausar';
+            syncClaimCountdownDisplays();
+            updateClaimMinimizedBar(false);
 
             const m = document.getElementById('claimTimerModal');
             m.classList.remove('hidden'); m.classList.add('flex');
 
             state.claimInterval = setInterval(() => {
                 if (state.claimPaused) return;
-                state.claimSecondsLeft--;
-                const disp = document.getElementById('claimCountdownDisplay');
-                disp.textContent = formatMMSS(state.claimSecondsLeft);
+                state.claimSecondsLeft = Math.max(0, state.claimSecondsLeft - 1);
+                syncClaimCountdownDisplays();
 
-                if (state.claimSecondsLeft <= 15 && state.claimSecondsLeft > 0) {
-                    disp.classList.remove('text-amber-400');
-                    disp.classList.add('text-red-500');
-                }
                 if (state.claimSecondsLeft <= 0) {
                     stopClaimCountdown();
                     document.getElementById('claimExpiredBanner').classList.remove('hidden');
@@ -2570,11 +2655,33 @@
             }, 1000);
         }
 
+        function minimizeClaimTimerModal(silentForSplit = false) {
+            const m = document.getElementById('claimTimerModal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+            if (state.claimActive) {
+                updateClaimMinimizedBar(!silentForSplit);
+            }
+        }
+
+        function restoreClaimTimerModal() {
+            if (!state.claimActive) {
+                if (state.currentWinners.length > 0) openClaimTimerModal();
+                return;
+            }
+            updateClaimMinimizedBar(false);
+            syncClaimCountdownDisplays();
+            const m = document.getElementById('claimTimerModal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+
         function stopClaimCountdown() {
             if (state.claimInterval) { clearInterval(state.claimInterval); state.claimInterval = null; }
         }
         function closeClaimTimerModal() {
             stopClaimCountdown();
+            state.claimActive = false;
+            state.returnToClaimOnSplitClose = false;
+            updateClaimMinimizedBar(false);
             const m = document.getElementById('claimTimerModal');
             m.classList.add('hidden'); m.classList.remove('flex');
         }
@@ -2585,12 +2692,26 @@
                 : '<i class="fa-solid fa-pause mr-1"></i> Pausar';
         }
         function addClaimSeconds(sec) {
+            const wasExpired = state.claimSecondsLeft <= 0;
             state.claimSecondsLeft = Math.max(0, state.claimSecondsLeft) + sec;
             document.getElementById('claimExpiredBanner').classList.add('hidden');
-            document.getElementById('claimCountdownDisplay').textContent = formatMMSS(state.claimSecondsLeft);
+            syncClaimCountdownDisplays();
+            if (wasExpired && state.claimActive && !state.claimInterval) {
+                state.claimInterval = setInterval(() => {
+                    if (state.claimPaused) return;
+                    state.claimSecondsLeft = Math.max(0, state.claimSecondsLeft - 1);
+                    syncClaimCountdownDisplays();
+                    if (state.claimSecondsLeft <= 0) {
+                        stopClaimCountdown();
+                        document.getElementById('claimExpiredBanner').classList.remove('hidden');
+                        playBallSoundEffect();
+                    }
+                }, 1000);
+            }
         }
         function revelarGanadoresDesdeReclamo() {
-            closeClaimTimerModal();
+            state.returnToClaimOnSplitClose = true;
+            minimizeClaimTimerModal(true);
             state.selectedWinnerIndex = 0;
             openWinnerSplitView();
         }
@@ -2606,7 +2727,7 @@
         }
         function cerrarFiguraSinRevelar() {
             closeClaimTimerModal();
-            markWinningPatternAsCompleted();
+            markWinningPatternAsCompleted(false);
         }
     </script>
 </body>
