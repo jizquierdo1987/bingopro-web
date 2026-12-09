@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tablero Digital Broadcast - Bingo En Vivo</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="./config.js?v=1795980549381"></script>
-    <script src="./api.js?v=1795980549381"></script>
+    <script src="./config.js?v=1796849041519"></script>
+    <script src="./api.js?v=1796849041519"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Montserrat:wght@700;800;900&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="icon" type="image/png" href="./favicon.png?v=1795980549381">
-    <link rel="apple-touch-icon" href="./favicon.png?v=1795980549381">
+    <link rel="icon" type="image/png" href="./favicon.png?v=1796849041519">
+    <link rel="apple-touch-icon" href="./favicon.png?v=1796849041519">
 
     <style>
         :root {
@@ -340,9 +340,14 @@
     </div>
     <!-- OVERLAY DE CUENTA REGRESIVA PARA RECLAMO DE GANADOR (OBS / PROYECTOR) -->
     <div id="claimTimerModal" class="fixed inset-0 z-50 bg-neutral-950/92 backdrop-blur-md hidden items-center justify-center p-4">
-        <div class="bg-gradient-to-b from-neutral-900 to-black border-2 border-amber-400/70 rounded-3xl max-w-2xl w-full p-6 sm:p-8 text-center text-white shadow-2xl space-y-5 relative">
-            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs sm:text-sm font-black uppercase tracking-wider animate-pulse">
-                <i class="fa-solid fa-bell"></i> ¡ATENCIÓN! ¡POSIBLE BINGO EN JUEGO!
+        <div class="bg-gradient-to-b from-neutral-900 to-black border-2 border-amber-400/70 rounded-3xl max-w-2xl w-full p-6 sm:p-8 text-center text-white shadow-2xl space-y-4 relative">
+            <div class="flex flex-wrap items-center justify-center gap-2">
+                <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs sm:text-sm font-black uppercase tracking-wider animate-pulse">
+                    <i class="fa-solid fa-bell"></i> ¡ATENCIÓN! ¡POSIBLE BINGO EN JUEGO!
+                </div>
+                <span id="claimPolicyPill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-gray-200 text-[11px] font-bold">
+                    Regla: Tolerancia de 3 bolas
+                </span>
             </div>
 
             <div>
@@ -362,36 +367,39 @@
             <!-- Instrucción y Número de WhatsApp -->
             <div class="bg-emerald-950/60 border border-emerald-500/40 rounded-2xl p-4 space-y-1.5">
                 <p id="claimInstructionDisplay" class="text-sm sm:text-base text-emerald-100 font-semibold">
-                    Envía la palabra "BINGO" y la foto de tu cartón al WhatsApp:
+                    Envía la palabra "BINGO" y tu número de cartón al WhatsApp:
                 </p>
                 <div id="claimWhatsappDisplay" class="font-broadcast font-black text-2xl sm:text-3xl text-emerald-400 flex items-center justify-center gap-2">
                     <i class="fa-brands fa-whatsapp"></i> <span>--</span>
                 </div>
             </div>
 
-            <!-- Controles del Organizador -->
+            <!-- Controles Principales del Organizador -->
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
                 <button type="button" onclick="openModal('verifierModal')" class="py-3 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs uppercase shadow-lg flex items-center justify-center gap-2 transition">
-                    <i class="fa-solid fa-magnifying-glass-check"></i> Verificar Cartón Recibido
+                    <i class="fa-solid fa-magnifying-glass-check"></i> Verificar Cartón
                 </button>
                 <button type="button" onclick="revelarGanadoresDesdeReclamo()" class="py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-xs uppercase shadow-lg flex items-center justify-center gap-2 transition">
                     <i class="fa-solid fa-eye"></i> Revelar Ganador(es)
                 </button>
-                <button type="button" onclick="cerrarFiguraSinRevelar()" class="py-3 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-extrabold text-xs uppercase shadow-lg flex items-center justify-center gap-2 transition">
-                    <i class="fa-solid fa-forward-step"></i> Cerrar Figura y Seguir
+                <button type="button" onclick="continuarSinReclamo()" class="py-3 px-4 rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-extrabold text-xs uppercase shadow-lg flex items-center justify-center gap-2 transition" title="Cierra el reloj sin desactivar la figura para seguir sacando bolas">
+                    <i class="fa-solid fa-forward"></i> Nadie Reclamó (Seguir)
                 </button>
             </div>
 
-            <!-- Botonera secundaria de control del reloj -->
-            <div class="flex items-center justify-center gap-2 text-xs text-gray-400 pt-1 border-t border-neutral-800">
-                <button type="button" onclick="togglePauseClaimTimer()" id="btnPauseClaim" class="px-3 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-200 font-bold">
+            <!-- Botonera secundaria de control del reloj y cierre de figura -->
+            <div class="flex flex-wrap items-center justify-center gap-2 text-xs text-gray-400 pt-2 border-t border-neutral-800">
+                <button type="button" onclick="togglePauseClaimTimer()" id="btnPauseClaim" class="px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-200 font-bold">
                     <i class="fa-solid fa-pause mr-1"></i> Pausar
                 </button>
-                <button type="button" onclick="addClaimSeconds(30)" class="px-3 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-200 font-bold">
+                <button type="button" onclick="addClaimSeconds(30)" class="px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-200 font-bold">
                     +30 seg
                 </button>
-                <button type="button" onclick="closeClaimTimerModal()" class="px-3 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-300 font-bold">
-                    Minimizar (Ver Tablero)
+                <button type="button" onclick="closeClaimTimerModal()" class="px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-300 font-bold">
+                    Minimizar
+                </button>
+                <button type="button" onclick="cerrarFiguraSinRevelar()" class="px-3 py-1.5 rounded-lg bg-emerald-900/70 hover:bg-emerald-700 border border-emerald-500/40 text-emerald-200 font-bold" title="Marca la figura como ya premiada y pasa a la siguiente">
+                    <i class="fa-solid fa-check-double mr-1"></i> Ya hubo ganador (Cerrar figura)
                 </button>
             </div>
         </div>
@@ -625,12 +633,12 @@
                         <div class="bg-amber-50 p-4 rounded-xl border border-amber-300 space-y-2.5">
                             <div class="flex items-center justify-between">
                                 <label class="text-xs font-extrabold uppercase text-amber-950">
-                                    <i class="fa-solid fa-hourglass-half text-amber-600 mr-1"></i> Temporizador de Reclamo (Opcional)
+                                    <i class="fa-solid fa-hourglass-half text-amber-600 mr-1"></i> Protocolo y Temporizador de Reclamo
                                 </label>
                                 <input id="chkClaimTimer" type="checkbox" onchange="syncClaimConfig()" class="w-4 h-4 accent-amber-600 rounded cursor-pointer">
                             </div>
                             <p class="text-[11px] text-amber-800 leading-snug">
-                                Al detectar ganador, muestra un reloj en cuenta regresiva para recibir la evidencia por WhatsApp antes de revelar o continuar.
+                                Activa el reloj en pantalla al detectar ganador y define qué pasa si un jugador envía "BINGO" después de sacar nuevas bolas.
                             </p>
                             <div class="grid grid-cols-3 gap-2">
                                 <div>
@@ -644,7 +652,26 @@
                             </div>
                             <div>
                                 <span class="text-[10px] font-bold text-amber-900 block">Instrucción en Pantalla</span>
-                                <input id="inputClaimInstruction" type="text" value='Envía la palabra "BINGO" y la foto de tu cartón al WhatsApp:' oninput="syncClaimConfig()" class="w-full px-2.5 py-1.5 text-xs border border-amber-300 rounded-lg bg-white">
+                                <input id="inputClaimInstruction" type="text" value='Envía la palabra "BINGO" y tu número de cartón al WhatsApp:' oninput="syncClaimConfig()" class="w-full px-2.5 py-1.5 text-xs border border-amber-300 rounded-lg bg-white">
+                            </div>
+                            <div class="pt-1 border-t border-amber-200/80 space-y-2">
+                                <div class="grid grid-cols-3 gap-2 items-end">
+                                    <div class="col-span-2">
+                                        <span class="text-[10px] font-extrabold text-amber-950 block mb-0.5">Regla de Reclamo Tardío (75 y 90 bolas)</span>
+                                        <select id="selectClaimPolicy" onchange="syncClaimConfig()" class="w-full px-2 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white text-gray-800">
+                                            <option value="strict">🔒 Estricto (0 bolas de gracia)</option>
+                                            <option value="grace" selected>⏳ Tolerancia de N bolas</option>
+                                            <option value="open">🔓 Abierto hasta cerrar figura</option>
+                                        </select>
+                                    </div>
+                                    <div id="graceBallsWrapper">
+                                        <span class="text-[10px] font-bold text-amber-900 block mb-0.5">Bolas gracia</span>
+                                        <input id="inputClaimGraceBalls" type="number" min="1" max="30" step="1" value="3" oninput="syncClaimConfig()" class="w-full px-2 py-1.5 text-xs font-black text-center border border-amber-300 rounded-lg bg-white">
+                                    </div>
+                                </div>
+                                <p id="claimPolicySummary" class="text-[10px] text-amber-900 bg-white/80 px-2.5 py-1.5 rounded-lg border border-amber-200 font-semibold leading-snug">
+                                    Si nadie reclama a tiempo, puedes seguir sacando bolas y aceptar un reclamo hasta 3 bolas después mientras nadie más gane la figura.
+                                </p>
                             </div>
                             <label class="flex items-center justify-between text-xs font-bold text-amber-950 cursor-pointer pt-1">
                                 <span>Ocultar N° de ganadores (Modo Suspenso)</span>
@@ -699,18 +726,21 @@
 
     <!-- MODAL 3: CONSULTAR CARTÓN INDIVIDUAL -->
     <div id="verifierModal" class="fixed inset-0 z-[62] bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
-        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
-            <div class="px-6 py-4 bg-neutral-900 text-white flex items-center justify-between">
-                <h3 class="text-base font-extrabold flex items-center gap-2"><i class="fa-solid fa-magnifying-glass-check text-sky-400"></i> Consultar Cartón</h3>
+        <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-neutral-900 text-white flex items-center justify-between shrink-0">
+                <div>
+                    <h3 class="text-base font-extrabold flex items-center gap-2"><i class="fa-solid fa-magnifying-glass-check text-sky-400"></i> Verificar Cartón Recibido</h3>
+                    <p id="verifierPolicyInfo" class="text-[11px] text-amber-300 font-semibold mt-0.5">Regla activa: Tolerancia de 3 bolas</p>
+                </div>
                 <button onclick="closeModal('verifierModal')" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <div class="p-6 space-y-4">
+            <div class="p-6 space-y-4 overflow-y-auto flex-1">
                 <form onsubmit="handleManualCardSearch(event)" class="flex gap-2">
-                    <input id="searchCardInput" type="number" min="1" placeholder="Ingresa el # de cartón..." class="flex-1 px-3.5 py-2 border border-gray-300 rounded-xl font-bold text-sm">
-                    <button type="submit" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs uppercase rounded-xl shadow">Buscar</button>
+                    <input id="searchCardInput" type="text" inputmode="numeric" placeholder="Ingresa el # de cartón (Ej: 45 o 0045)..." class="flex-1 px-3.5 py-2 border border-gray-300 rounded-xl font-bold text-sm">
+                    <button type="submit" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs uppercase rounded-xl shadow">Verificar</button>
                 </form>
                 <div id="manualSearchResultContainer" class="min-h-[220px] flex flex-col items-center justify-center bg-gray-50 rounded-xl p-4 border border-gray-200">
-                    <p class="text-xs text-gray-400">Escribe el número de cualquier cartón en juego para ver sus aciertos.</p>
+                    <p class="text-xs text-gray-400 text-center">Escribe el número del cartón recibido por WhatsApp para verificar si ganó en la bola actual, dentro de tolerancia o si caducó.</p>
                 </div>
             </div>
         </div>
@@ -779,9 +809,13 @@
             claimWhatsapp: '',
             claimInstruction: 'Envía la palabra "BINGO" y la foto de tu cartón al WhatsApp:',
             hideWinnersSecret: true,
+            claimPolicy: 'grace',       // 'strict' | 'grace' | 'open'
+            claimGraceBalls: 3,
             claimInterval: null,
             claimSecondsLeft: 0,
             claimPaused: false,
+            allCompletedWins: [],
+            closedCompletedWins: [],
             orgCode: INIT_ORG_CODE,
             orgName: 'GRAN BINGO',
             fechaActual: INIT_FECHA_SORTEO,
@@ -1433,113 +1467,282 @@
             return lines;
         }
 
+        function evaluatePatternCompletionForCard(mode, cardId, matrix, pat, ballPosMap, currentStep, buyerInfo) {
+            if (mode === 75) {
+                if (pat.type === 'any_1_line_75' || pat.type === 'any_2_lines_75' || pat.type === 'any_3_lines_75') {
+                    const reqLines = pat.type === 'any_3_lines_75' ? 3 : (pat.type === 'any_2_lines_75' ? 2 : 1);
+                    const lines = get75LinesDefinitions(matrix);
+                    const completedLines = [];
+                    const oneAwayLines = [];
+
+                    lines.forEach(l => {
+                        const miss = l.nums.filter(n => !ballPosMap.has(n));
+                        if (miss.length === 0) {
+                            const step = Math.max(...l.nums.map(n => ballPosMap.get(n)));
+                            completedLines.push({ label: l.label, nums: l.nums, step });
+                        } else if (miss.length === 1) {
+                            oneAwayLines.push({ label: l.label, missingBall: miss[0] });
+                        }
+                    });
+
+                    completedLines.sort((a, b) => a.step - b.step);
+                    if (completedLines.length >= reqLines) {
+                        const winStep = completedLines[reqLines - 1].step;
+                        const winBall = state.drawnBalls[winStep - 1];
+                        const chosen = completedLines.slice(0, reqLines);
+                        const labels = chosen.map(l => l.label).join(' + ');
+                        const combinedNums = Array.from(new Set(chosen.flatMap(l => l.nums)));
+                        return {
+                            win: {
+                                cardId, patternId: pat.id, patternName: `${pat.name} (${labels})`,
+                                winningNumbers: combinedNums, lastBall: winBall, winStep,
+                                ballsAgo: currentStep - winStep, buyerInfo
+                            },
+                            finalists: []
+                        };
+                    }
+                    if (completedLines.length === reqLines - 1) {
+                        return {
+                            win: null,
+                            finalists: oneAwayLines.map(x => ({
+                                cardId, patternName: `${pat.name} (${x.label})`,
+                                missingBall: x.missingBall, buyerInfo
+                            }))
+                        };
+                    }
+                    return { win: null, finalists: [] };
+                }
+
+                const req = [];
+                for (let r = 0; r < 5; r++) {
+                    for (let c = 0; c < 5; c++) {
+                        if (r === 2 && c === 2) continue;
+                        if (pat.mask[r][c] === 1) {
+                            const v = parseInt(matrix[r][c], 10);
+                            if (!isNaN(v)) req.push(v);
+                        }
+                    }
+                }
+                if (req.length === 0) return { win: null, finalists: [] };
+                const missing = req.filter(n => !ballPosMap.has(n));
+                if (missing.length === 0) {
+                    const winStep = Math.max(...req.map(n => ballPosMap.get(n)));
+                    const winBall = state.drawnBalls[winStep - 1];
+                    return {
+                        win: {
+                            cardId, patternId: pat.id, patternName: pat.name,
+                            winningNumbers: req, lastBall: winBall, winStep,
+                            ballsAgo: currentStep - winStep, buyerInfo
+                        },
+                        finalists: []
+                    };
+                }
+                if (missing.length === 1) {
+                    return {
+                        win: null,
+                        finalists: [{ cardId, patternName: pat.name, missingBall: missing[0], buyerInfo }]
+                    };
+                }
+                return { win: null, finalists: [] };
+            }
+
+            // MODO 90 BOLAS
+            const rowNums = [0, 1, 2].map(r => matrix[r].filter(v => !isEmpty90(v)).map(Number));
+            const rowMiss = rowNums.map(nums => nums.filter(n => !ballPosMap.has(n)));
+            const completedRows = [];
+            [0, 1, 2].forEach(rIdx => {
+                if (rowNums[rIdx].length > 0 && rowMiss[rIdx].length === 0) {
+                    const step = Math.max(...rowNums[rIdx].map(n => ballPosMap.get(n)));
+                    completedRows.push({ rIdx, nums: rowNums[rIdx], step });
+                }
+            });
+            completedRows.sort((a, b) => a.step - b.step);
+
+            if (pat.type === 'any_1_line') {
+                if (completedRows.length >= 1) {
+                    const first = completedRows[0];
+                    const winStep = first.step;
+                    const winBall = state.drawnBalls[winStep - 1];
+                    return {
+                        win: {
+                            cardId, patternId: pat.id, patternName: `${pat.name} (Fila ${first.rIdx + 1})`,
+                            winningNumbers: first.nums, lastBall: winBall, winStep,
+                            ballsAgo: currentStep - winStep, buyerInfo
+                        },
+                        finalists: []
+                    };
+                }
+                const fin = [];
+                [0, 1, 2].forEach(rIdx => {
+                    if (rowMiss[rIdx].length === 1) {
+                        fin.push({ cardId, patternName: `${pat.name} (Fila ${rIdx + 1})`, missingBall: rowMiss[rIdx][0], buyerInfo });
+                    }
+                });
+                return { win: null, finalists: fin };
+            }
+
+            if (pat.type === 'any_2_lines') {
+                if (completedRows.length >= 2) {
+                    const firstTwo = completedRows.slice(0, 2);
+                    const winStep = firstTwo[1].step;
+                    const winBall = state.drawnBalls[winStep - 1];
+                    const filasTxt = firstTwo.map(x => x.rIdx + 1).sort((a, b) => a - b).join(' y ');
+                    return {
+                        win: {
+                            cardId, patternId: pat.id, patternName: `${pat.name} (Filas ${filasTxt})`,
+                            winningNumbers: firstTwo.flatMap(x => x.nums), lastBall: winBall, winStep,
+                            ballsAgo: currentStep - winStep, buyerInfo
+                        },
+                        finalists: []
+                    };
+                }
+                if (completedRows.length === 1) {
+                    const doneIdx = completedRows[0].rIdx;
+                    const fin = [];
+                    [0, 1, 2].forEach(rIdx => {
+                        if (rIdx !== doneIdx && rowMiss[rIdx].length === 1) {
+                            fin.push({ cardId, patternName: pat.name, missingBall: rowMiss[rIdx][0], buyerInfo });
+                        }
+                    });
+                    return { win: null, finalists: fin };
+                }
+                return { win: null, finalists: [] };
+            }
+
+            if (pat.type === 'full_house') {
+                const all15 = [...rowNums[0], ...rowNums[1], ...rowNums[2]];
+                if (all15.length === 0) return { win: null, finalists: [] };
+                const miss = all15.filter(n => !ballPosMap.has(n));
+                if (miss.length === 0) {
+                    const winStep = Math.max(...all15.map(n => ballPosMap.get(n)));
+                    const winBall = state.drawnBalls[winStep - 1];
+                    return {
+                        win: {
+                            cardId, patternId: pat.id, patternName: pat.name,
+                            winningNumbers: all15, lastBall: winBall, winStep,
+                            ballsAgo: currentStep - winStep, buyerInfo
+                        },
+                        finalists: []
+                    };
+                }
+                if (miss.length === 1) {
+                    return { win: null, finalists: [{ cardId, patternName: pat.name, missingBall: miss[0], buyerInfo }] };
+                }
+                return { win: null, finalists: [] };
+            }
+
+            if (pat.type && pat.type.startsWith('row_')) {
+                const tr = parseInt(pat.type.split('_')[1], 10);
+                if (rowNums[tr] && rowNums[tr].length > 0 && rowMiss[tr].length === 0) {
+                    const winStep = Math.max(...rowNums[tr].map(n => ballPosMap.get(n)));
+                    const winBall = state.drawnBalls[winStep - 1];
+                    return {
+                        win: {
+                            cardId, patternId: pat.id, patternName: pat.name,
+                            winningNumbers: rowNums[tr], lastBall: winBall, winStep,
+                            ballsAgo: currentStep - winStep, buyerInfo
+                        },
+                        finalists: []
+                    };
+                }
+                if (rowMiss[tr] && rowMiss[tr].length === 1) {
+                    return { win: null, finalists: [{ cardId, patternName: pat.name, missingBall: rowMiss[tr][0], buyerInfo }] };
+                }
+            }
+
+            return { win: null, finalists: [] };
+        }
+
+        function getClaimEligibilityStatus(winItem) {
+            if (!winItem) return { status: 'NONE', eligible: false };
+            const ago = Number(winItem.ballsAgo) || 0;
+            if (ago === 0) return { status: 'CURRENT', eligible: true };
+            if (state.claimPolicy === 'open') return { status: 'OPEN', eligible: true };
+            if (state.claimPolicy === 'grace') {
+                const limit = Math.max(1, parseInt(state.claimGraceBalls, 10) || 3);
+                if (ago <= limit) return { status: 'GRACE', eligible: true, limit };
+                return { status: 'EXPIRED', eligible: false, limit };
+            }
+            return { status: 'EXPIRED', eligible: false, limit: 0 };
+        }
+
+        function getClaimPolicyLabel() {
+            if (state.claimPolicy === 'open') return 'Abierto hasta cerrar figura';
+            if (state.claimPolicy === 'grace') {
+                const g = Math.max(1, parseInt(state.claimGraceBalls, 10) || 3);
+                return `Tolerancia de ${g} bola${g === 1 ? '' : 's'}`;
+            }
+            return 'Estricto (0 bolas de gracia)';
+        }
+
         function evaluateAllCards(triggerWinnerModal = false) {
-            const lastBall = state.drawnBalls.length > 0 ? state.drawnBalls[state.drawnBalls.length - 1] : null;
+            const currentStep = state.drawnBalls.length;
+            const ballPosMap = new Map();
+            state.drawnBalls.forEach((b, idx) => ballPosMap.set(Number(b), idx + 1));
+
             const poolObj = state.mode === 75 ? state.cards75 : state.cards90;
             const activePoolIds = Object.keys(poolObj);
             const activePatterns = getActivePatterns();
+            const fullList = state.mode === 75 ? state.patterns75 : state.patterns90;
+            const closedPatterns = fullList.filter(p => p.completed);
 
             const winnersOnLastBall = [];
+            const allCompletedWins = [];
+            const closedCompletedWins = [];
             const finalists = [];
 
-            if (state.mode === 75) {
+            if (currentStep > 0) {
                 activePoolIds.forEach(cardId => {
-                    const matrix = state.cards75[cardId];
+                    const matrix = poolObj[cardId];
                     if (!matrix) return;
-                    activePatterns.forEach(pat => {
-                        if (pat.type === 'any_1_line_75' || pat.type === 'any_2_lines_75' || pat.type === 'any_3_lines_75') {
-                            const reqLines = pat.type === 'any_3_lines_75' ? 3 : (pat.type === 'any_2_lines_75' ? 2 : 1);
-                            const lines = get75LinesDefinitions(matrix);
-                            const doneNow = lines.filter(l => l.nums.every(n => state.drawnSet.has(n)));
-                            const doneBefore = lines.filter(l => l.nums.every(n => n !== lastBall && state.drawnSet.has(n)));
+                    const buyerInfo = state.soldCardsMap[cardId] || null;
 
-                            if (lastBall !== null && doneNow.length >= reqLines && doneBefore.length < reqLines) {
-                                const labels = doneNow.slice(0, reqLines).map(l => l.label).join(' + ');
-                                const combinedNums = Array.from(new Set(doneNow.flatMap(l => l.nums)));
-                                winnersOnLastBall.push({
-                                    cardId, patternId: pat.id, patternName: `${pat.name} (${labels})`,
-                                    winningNumbers: combinedNums, lastBall, buyerInfo: state.soldCardsMap[cardId] || null
-                                });
-                            } else if (doneNow.length === reqLines - 1) {
-                                lines.forEach(l => {
-                                    const miss = l.nums.filter(n => !state.drawnSet.has(n));
-                                    if (miss.length === 1) {
-                                        finalists.push({
-                                            cardId, patternName: `${pat.name} (${l.label})`,
-                                            missingBall: miss[0], buyerInfo: state.soldCardsMap[cardId] || null
-                                        });
-                                    }
-                                });
+                    activePatterns.forEach(pat => {
+                        const res = evaluatePatternCompletionForCard(state.mode, cardId, matrix, pat, ballPosMap, currentStep, buyerInfo);
+                        if (res.win) {
+                            allCompletedWins.push(res.win);
+                            if (res.win.ballsAgo === 0) {
+                                winnersOnLastBall.push(res.win);
                             }
-                            return;
                         }
-                        const req = [];
-                        for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
-                            if (r === 2 && c === 2) continue;
-                            if (pat.mask[r][c] === 1) { const v = parseInt(matrix[r][c], 10); if (!isNaN(v)) req.push(v); }
-                        }
-                        if (req.length === 0) return;
-                        const missing = req.filter(n => !state.drawnSet.has(n));
-                        if (missing.length === 0 && lastBall !== null && req.includes(lastBall)) {
-                            winnersOnLastBall.push({ cardId, patternId: pat.id, patternName: pat.name, winningNumbers: req, lastBall, buyerInfo: state.soldCardsMap[cardId] || null });
-                        } else if (missing.length === 1) {
-                            finalists.push({ cardId, patternName: pat.name, missingBall: missing[0], buyerInfo: state.soldCardsMap[cardId] || null });
+                        if (res.finalists && res.finalists.length > 0) {
+                            res.finalists.forEach(f => finalists.push(f));
                         }
                     });
-                });
-            } else {
-                activePoolIds.forEach(cardId => {
-                    const matrix = state.cards90[cardId];
-                    if (!matrix) return;
-                    const rowNums = [0,1,2].map(r => matrix[r].filter(v => !isEmpty90(v)).map(Number));
-                    const rowMiss = rowNums.map(nums => nums.filter(n => !state.drawnSet.has(n)));
-                    const doneRows = [0,1,2].filter(r => rowMiss[r].length === 0 && rowNums[r].length > 0);
 
-                    activePatterns.forEach(pat => {
-                        if (pat.type === 'any_1_line') {
-                            doneRows.forEach(rIdx => {
-                                if (lastBall !== null && rowNums[rIdx].includes(lastBall)) {
-                                    winnersOnLastBall.push({ cardId, patternId: pat.id, patternName: `${pat.name} (Fila ${rIdx+1})`, winningNumbers: rowNums[rIdx], lastBall, buyerInfo: state.soldCardsMap[cardId] || null });
-                                }
-                            });
-                            [0,1,2].forEach(rIdx => { if (rowMiss[rIdx].length === 1) finalists.push({ cardId, patternName: `${pat.name} (Fila ${rIdx+1})`, missingBall: rowMiss[rIdx][0], buyerInfo: state.soldCardsMap[cardId] || null }); });
-                        } else if (pat.type === 'any_2_lines') {
-                            if (doneRows.length >= 2 && lastBall !== null && doneRows.some(rIdx => rowNums[rIdx].includes(lastBall))) {
-                                winnersOnLastBall.push({ cardId, patternId: pat.id, patternName: pat.name, winningNumbers: doneRows.flatMap(r => rowNums[r]), lastBall, buyerInfo: state.soldCardsMap[cardId] || null });
-                            } else if (doneRows.length === 1) {
-                                [0,1,2].forEach(rIdx => { if (rIdx !== doneRows[0] && rowMiss[rIdx].length === 1) finalists.push({ cardId, patternName: pat.name, missingBall: rowMiss[rIdx][0], buyerInfo: state.soldCardsMap[cardId] || null }); });
-                            }
-                        } else if (pat.type === 'full_house') {
-                            const all15 = [...rowNums[0], ...rowNums[1], ...rowNums[2]];
-                            const miss = all15.filter(n => !state.drawnSet.has(n));
-                            if (miss.length === 0 && lastBall !== null && all15.includes(lastBall)) {
-                                winnersOnLastBall.push({ cardId, patternId: pat.id, patternName: pat.name, winningNumbers: all15, lastBall, buyerInfo: state.soldCardsMap[cardId] || null });
-                            } else if (miss.length === 1) {
-                                finalists.push({ cardId, patternName: pat.name, missingBall: miss[0], buyerInfo: state.soldCardsMap[cardId] || null });
-                            }
-                        } else if (pat.type.startsWith('row_')) {
-                            const tr = parseInt(pat.type.split('_')[1], 10);
-                            if (rowMiss[tr].length === 0 && lastBall !== null && rowNums[tr].includes(lastBall)) {
-                                winnersOnLastBall.push({ cardId, patternId: pat.id, patternName: pat.name, winningNumbers: rowNums[tr], lastBall, buyerInfo: state.soldCardsMap[cardId] || null });
-                            } else if (rowMiss[tr].length === 1) {
-                                finalists.push({ cardId, patternName: pat.name, missingBall: rowMiss[tr][0], buyerInfo: state.soldCardsMap[cardId] || null });
-                            }
+                    closedPatterns.forEach(pat => {
+                        const res = evaluatePatternCompletionForCard(state.mode, cardId, matrix, pat, ballPosMap, currentStep, buyerInfo);
+                        if (res.win) {
+                            closedCompletedWins.push(res.win);
                         }
                     });
                 });
             }
 
             state.currentWinners = winnersOnLastBall;
+            state.allCompletedWins = allCompletedWins;
+            state.closedCompletedWins = closedCompletedWins;
             state.currentFinalists = finalists;
 
             if (triggerWinnerModal && winnersOnLastBall.length > 0) {
                 stopAutoPlay();
                 winnersOnLastBall.forEach(w => {
-                    state.winnersHistoryLog.push({
-                        cardId: w.cardId, patternName: w.patternName, lastBall: w.lastBall,
-                        client: w.buyerInfo ? w.buyerInfo.client : 'Participante',
-                        seller: w.buyerInfo ? w.buyerInfo.seller : 'Organización'
-                    });
+                    const exists = state.winnersHistoryLog.some(x =>
+                        String(x.cardId) === String(w.cardId) &&
+                        x.patternId === w.patternId &&
+                        x.lastBall === w.lastBall
+                    );
+                    if (!exists) {
+                        state.winnersHistoryLog.push({
+                            cardId: w.cardId,
+                            patternId: w.patternId,
+                            patternName: w.patternName,
+                            lastBall: w.lastBall,
+                            client: w.buyerInfo ? w.buyerInfo.client : 'Participante',
+                            seller: w.buyerInfo ? w.buyerInfo.seller : 'Organización',
+                            status: 'Detectado en juego'
+                        });
+                    }
                 });
                 saveSessionBackup();
             }
@@ -1690,13 +1893,15 @@
             const win = state.currentWinners[state.selectedWinnerIndex];
             const lastBall = state.drawnBalls[state.drawnBalls.length - 1];
 
-            document.getElementById('winnerLastBallBadge').textContent = lastBall ?? '--';
+            const winBall = win.lastBall ?? lastBall;
+            const lateTag = (win.ballsAgo && win.ballsAgo > 0) ? ` (Bola #${winBall} · Reclamo válido)` : '';
+            document.getElementById('winnerLastBallBadge').textContent = winBall ?? '--';
             document.getElementById('splitLastBallBig').textContent = lastBall ?? '--';
             document.getElementById('winnerCardHeaderTitle').textContent = `CARTÓN #${String(win.cardId).padStart(4, '0')}`;
             document.getElementById('winnerCardSerialBox').textContent = String(win.cardId).padStart(4, '0');
             document.getElementById('splitTopRightCardNum').textContent = `#${String(win.cardId).padStart(4, '0')}`;
             document.getElementById('winnerCardPatternLabel').textContent = `Figura: ${win.patternName}`;
-            document.getElementById('winnerCompletedFigureText').textContent = `COMPLETÓ: ${win.patternName}`;
+            document.getElementById('winnerCompletedFigureText').textContent = `COMPLETÓ: ${win.patternName}${lateTag}`;
             document.getElementById('winnerBuyerInfo').textContent = formatBuyerText(win.buyerInfo);
 
             document.getElementById('winningCardsTabs').innerHTML = state.currentWinners.map((w, idx) =>
@@ -1714,7 +1919,7 @@
                         html += `<div class="aspect-square rounded-lg border-2 border-gray-400 flex flex-col items-center justify-center bg-amber-50"><span class="text-sm font-black text-gray-800">FREE</span></div>`;
                     } else {
                         const num = parseInt(m[r][c], 10);
-                        const isHit = winSet.has(num), isOther = state.drawnSet.has(num) && !isHit, isLast = (num === lastBall);
+                        const isHit = winSet.has(num), isOther = state.drawnSet.has(num) && !isHit, isLast = (num === winBall);
                         const cls = isHit ? 'bg-emerald-500 text-white shadow-md' : (isOther ? 'bg-gray-300 text-gray-700' : 'text-gray-800');
                         html += `<div class="aspect-square rounded-lg border-2 border-gray-500 flex items-center justify-center p-1 bg-white"><div class="w-full h-full rounded-full flex items-center justify-center font-broadcast font-black text-base sm:text-xl ${cls} ${isLast ? 'ring-4 ring-yellow-400' : ''}">${num}</div></div>`;
                     }
@@ -1729,7 +1934,7 @@
                         const val = m[r][c];
                         if (isEmpty90(val)) html += `<div class="h-10 sm:h-12 rounded bg-amber-100/70 border border-gray-300"></div>`;
                         else {
-                            const num = Number(val), isHit = winSet.has(num), isOther = state.drawnSet.has(num) && !isHit, isLast = (num === lastBall);
+                            const num = Number(val), isHit = winSet.has(num), isOther = state.drawnSet.has(num) && !isHit, isLast = (num === winBall);
                             const cls = isHit ? 'bg-emerald-500 text-white shadow' : (isOther ? 'bg-gray-200 text-gray-700' : 'bg-white text-gray-900');
                             html += `<div class="h-10 sm:h-12 rounded border border-gray-500 flex items-center justify-center font-broadcast font-black text-xs sm:text-sm ${cls} ${isLast ? 'ring-2 ring-yellow-400' : ''}">${num}</div>`;
                         }
@@ -1742,10 +1947,17 @@
 
         function markWinningPatternAsCompleted() {
             if (state.currentWinners.length === 0) return;
-            const win = state.currentWinners[state.selectedWinnerIndex];
+            const win = state.currentWinners[state.selectedWinnerIndex] || state.currentWinners[0];
             const list = state.mode === 75 ? state.patterns75 : state.patterns90;
             const pat = list.find(p => p.id === win.patternId);
             if (pat) { pat.completed = true; pat.active = false; }
+            state.winnersHistoryLog.forEach(item => {
+                if (item.patternId === win.patternId && String(item.cardId) === String(win.cardId)) {
+                    item.status = (win.ballsAgo && win.ballsAgo > 0)
+                        ? `Confirmado (reclamo tras ${win.ballsAgo} bola${win.ballsAgo === 1 ? '' : 's'})`
+                        : 'Confirmado / Premiado';
+                }
+            });
             if (list.filter(p => p.active && !p.completed).length === 0) {
                 const next = list.find(p => !p.completed);
                 if (next) next.active = true;
@@ -1758,39 +1970,174 @@
             showToast('Figura marcada como jugada. ¡Continúa el sorteo!');
         }
 
+        function aceptarGanadorManual(cardId, patternId) {
+            const match = (state.allCompletedWins || []).find(w =>
+                String(w.cardId) === String(cardId) && String(w.patternId) === String(patternId)
+            );
+            if (!match) return showToast('Ese cartón ya no figura como ganador activo.');
+            const elig = getClaimEligibilityStatus(match);
+            if (!elig.eligible) return showToast('Este cartón ya está fuera de tiempo según la regla configurada.');
+
+            stopAutoPlay();
+            closeModal('verifierModal');
+            closeClaimTimerModal();
+
+            const samePatternNow = state.currentWinners.filter(w => w.patternId === match.patternId && String(w.cardId) === String(match.cardId));
+            if (samePatternNow.length === 0) {
+                state.currentWinners = [match];
+                state.selectedWinnerIndex = 0;
+            } else {
+                const idx = state.currentWinners.findIndex(w => w.patternId === match.patternId && String(w.cardId) === String(match.cardId));
+                state.selectedWinnerIndex = idx >= 0 ? idx : 0;
+            }
+
+            const logItem = state.winnersHistoryLog.find(x => String(x.cardId) === String(match.cardId) && x.patternId === match.patternId);
+            if (logItem) {
+                logItem.status = match.ballsAgo > 0
+                    ? `Reclamo aceptado (hace ${match.ballsAgo} bola${match.ballsAgo === 1 ? '' : 's'})`
+                    : 'Reclamo verificado';
+            } else {
+                state.winnersHistoryLog.push({
+                    cardId: match.cardId,
+                    patternId: match.patternId,
+                    patternName: match.patternName,
+                    lastBall: match.lastBall,
+                    client: match.buyerInfo ? match.buyerInfo.client : 'Participante',
+                    seller: match.buyerInfo ? match.buyerInfo.seller : 'Organización',
+                    status: match.ballsAgo > 0 ? `Reclamo aceptado (hace ${match.ballsAgo} bola${match.ballsAgo === 1 ? '' : 's'})` : 'Reclamo verificado'
+                });
+            }
+            saveSessionBackup();
+            openWinnerSplitView();
+        }
+
         function handleManualCardSearch(event) {
             event.preventDefault();
-            const cardId = String(document.getElementById('searchCardInput').value).trim().replace(/^0+/, '') || '0';
-            const container = document.getElementById('manualSearchResultContainer');
+            const rawInput = String(document.getElementById('searchCardInput').value || '').trim().replace(/^#/, '');
             const pool = state.mode === 75 ? state.cards75 : state.cards90;
+            const normalized = rawInput.replace(/^0+/, '') || '0';
+            const cardId = pool[rawInput] ? rawInput : normalized;
+            const container = document.getElementById('manualSearchResultContainer');
             const m = pool[cardId];
-            const matchGanador = state.currentWinners.find(w => String(w.cardId) === String(cardId));
-            const veredictoBadge = matchGanador
-                ? `<div class="w-full py-2 px-3 rounded-xl bg-emerald-600 text-white font-black text-xs uppercase shadow animate-bounce">🏆 ¡GANADOR CONFIRMADO! Completó: ${matchGanador.patternName}</div>`
-                : `<div class="w-full py-1.5 px-3 rounded-xl bg-amber-100 text-amber-900 font-bold text-xs border border-amber-300">ℹ️ Cartón activo — No completó la figura con la última bola</div>`;
-            if (!m) { container.innerHTML = `<div class="text-red-600 font-bold text-sm">El cartón #${cardId} no está activo en este sorteo.</div>`; return; }
+
+            if (!m) {
+                container.innerHTML = `<div class="text-red-600 font-bold text-sm text-center">El cartón #${rawInput || '---'} no está activo en este sorteo.</div>`;
+                return;
+            }
+
+            const activeMatches = (state.allCompletedWins || []).filter(w => String(w.cardId) === String(cardId));
+            const closedMatches = (state.closedCompletedWins || []).filter(w => String(w.cardId) === String(cardId));
+
+            let badgesHtml = '';
+            let highlightWinBall = state.drawnBalls.length > 0 ? state.drawnBalls[state.drawnBalls.length - 1] : null;
+            let highlightWinSet = new Set();
+
+            if (activeMatches.length > 0) {
+                activeMatches.sort((a, b) => a.ballsAgo - b.ballsAgo);
+                const firstEligible = activeMatches.find(w => getClaimEligibilityStatus(w).eligible);
+                if (firstEligible) {
+                    highlightWinBall = firstEligible.lastBall;
+                    highlightWinSet = new Set(firstEligible.winningNumbers || []);
+                }
+
+                badgesHtml = activeMatches.map(w => {
+                    const elig = getClaimEligibilityStatus(w);
+                    const safeCard = String(cardId).replace(/'/g, "\'");
+                    const safePat = String(w.patternId).replace(/'/g, "\'");
+                    const bolasTxt = w.ballsAgo === 1 ? '1 bola' : `${w.ballsAgo} bolas`;
+
+                    if (elig.status === 'CURRENT') {
+                        return `
+                            <div class="w-full p-2.5 rounded-xl bg-emerald-600 text-white shadow space-y-2">
+                                <div class="font-black text-xs uppercase">🏆 ¡GANADOR CONFIRMADO! Completó: ${w.patternName}</div>
+                                <div class="text-[11px] text-emerald-100 font-semibold">Bola ganadora actual: #${w.lastBall}</div>
+                                <button type="button" onclick="aceptarGanadorManual('${safeCard}', '${safePat}')" class="w-full py-2 px-3 rounded-lg bg-white text-emerald-800 hover:bg-emerald-50 font-black text-xs uppercase shadow transition">
+                                    <i class="fa-solid fa-eye mr-1"></i> Mostrar Ganador en Pantalla
+                                </button>
+                            </div>`;
+                    }
+                    if (elig.status === 'GRACE') {
+                        return `
+                            <div class="w-full p-2.5 rounded-xl bg-amber-500 text-neutral-950 shadow space-y-2">
+                                <div class="font-black text-xs uppercase">⏳ ¡GANADOR DENTRO DE TOLERANCIA! (${w.ballsAgo}/${elig.limit})</div>
+                                <div class="text-[11px] font-bold">Completó "${w.patternName}" en la bola #${w.lastBall} (hace ${bolasTxt})</div>
+                                <button type="button" onclick="aceptarGanadorManual('${safeCard}', '${safePat}')" class="w-full py-2 px-3 rounded-lg bg-neutral-950 text-amber-300 hover:bg-neutral-800 font-black text-xs uppercase shadow transition">
+                                    <i class="fa-solid fa-trophy mr-1"></i> Aceptar Reclamo y Mostrar en Pantalla
+                                </button>
+                            </div>`;
+                    }
+                    if (elig.status === 'OPEN') {
+                        return `
+                            <div class="w-full p-2.5 rounded-xl bg-emerald-700 text-white shadow space-y-2">
+                                <div class="font-black text-xs uppercase">✅ ¡GANADOR VÁLIDO (Modo Abierto)!</div>
+                                <div class="text-[11px] text-emerald-100 font-semibold">Completó "${w.patternName}" en la bola #${w.lastBall} (hace ${bolasTxt})</div>
+                                <button type="button" onclick="aceptarGanadorManual('${safeCard}', '${safePat}')" class="w-full py-2 px-3 rounded-lg bg-white text-emerald-800 hover:bg-emerald-50 font-black text-xs uppercase shadow transition">
+                                    <i class="fa-solid fa-trophy mr-1"></i> Aceptar Reclamo y Mostrar en Pantalla
+                                </button>
+                            </div>`;
+                    }
+                    const reglaMotivo = state.claimPolicy === 'strict'
+                        ? 'Regla estricta: solo bola actual'
+                        : `Superó tolerancia de ${elig.limit} bola${elig.limit === 1 ? '' : 's'}`;
+                    return `
+                        <div class="w-full p-2.5 rounded-xl bg-red-100 text-red-900 border-2 border-red-300 space-y-1">
+                            <div class="font-black text-xs uppercase">❌ FUERA DE TIEMPO (CADUCADO)</div>
+                            <div class="text-[11px] font-bold">Completó "${w.patternName}" en la bola #${w.lastBall} (hace ${bolasTxt} · ${reglaMotivo})</div>
+                            <div class="text-[10px] text-red-700 font-semibold">Este cartón sigue participando para las demás figuras activas.</div>
+                        </div>`;
+                }).join('');
+            } else {
+                badgesHtml = `<div class="w-full py-2 px-3 rounded-xl bg-amber-100 text-amber-900 font-bold text-xs border border-amber-300">ℹ️ Cartón activo — Aún no completa ninguna figura en juego</div>`;
+                if (closedMatches.length > 0) {
+                    const names = closedMatches.map(c => c.patternName).join(', ');
+                    badgesHtml += `<div class="w-full py-1.5 px-3 rounded-xl bg-gray-100 text-gray-600 font-semibold text-[11px] border border-gray-200">Nota: ya completó figura(s) cerrada(s): ${names}</div>`;
+                }
+            }
 
             let gridHtml = '';
             if (state.mode === 75) {
-                gridHtml = `<div class="grid grid-cols-5 gap-1.5 w-56 bg-white p-2 rounded-xl border-2 border-gray-800 mt-2">`;
+                gridHtml = `<div class="grid grid-cols-5 gap-1.5 w-56 bg-white p-2 rounded-xl border-2 border-gray-800 mt-1">`;
                 for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
-                    if (r===2&&c===2) gridHtml += `<div class="aspect-square rounded bg-amber-100 flex items-center justify-center font-black text-[10px]">FREE</div>`;
-                    else { const n = parseInt(m[r][c],10), hit = state.drawnSet.has(n); gridHtml += `<div class="aspect-square rounded border flex items-center justify-center font-black text-sm ${hit ? 'bg-emerald-500 text-white' : 'bg-gray-50 text-gray-700'}">${n}</div>`; }
+                    if (r === 2 && c === 2) {
+                        gridHtml += `<div class="aspect-square rounded bg-amber-100 flex items-center justify-center font-black text-[10px]">FREE</div>`;
+                    } else {
+                        const n = parseInt(m[r][c], 10);
+                        const hit = state.drawnSet.has(n);
+                        const inWin = highlightWinSet.has(n);
+                        const isKeyBall = (n === highlightWinBall && hit);
+                        const cls = inWin ? 'bg-emerald-600 text-white' : (hit ? 'bg-emerald-500 text-white' : 'bg-gray-50 text-gray-700');
+                        gridHtml += `<div class="aspect-square rounded border flex items-center justify-center font-black text-sm ${cls} ${isKeyBall ? 'ring-2 ring-yellow-400' : ''}">${n}</div>`;
+                    }
                 }
                 gridHtml += `</div>`;
             } else {
-                gridHtml = `<div class="flex flex-col gap-1 w-full max-w-md bg-white p-2 rounded-xl border-2 border-gray-800 mt-2">`;
+                gridHtml = `<div class="flex flex-col gap-1 w-full max-w-md bg-white p-2 rounded-xl border-2 border-gray-800 mt-1">`;
                 for (let r = 0; r < 3; r++) {
                     gridHtml += `<div class="grid grid-cols-9 gap-1">`;
                     for (let c = 0; c < 9; c++) {
-                        if (isEmpty90(m[r][c])) gridHtml += `<div class="h-8 rounded bg-gray-100"></div>`;
-                        else { const n = Number(m[r][c]), hit = state.drawnSet.has(n); gridHtml += `<div class="h-8 rounded border flex items-center justify-center font-black text-xs ${hit ? 'bg-emerald-500 text-white' : 'bg-white text-gray-800'}">${n}</div>`; }
+                        if (isEmpty90(m[r][c])) {
+                            gridHtml += `<div class="h-8 rounded bg-gray-100"></div>`;
+                        } else {
+                            const n = Number(m[r][c]);
+                            const hit = state.drawnSet.has(n);
+                            const inWin = highlightWinSet.has(n);
+                            const isKeyBall = (n === highlightWinBall && hit);
+                            const cls = inWin ? 'bg-emerald-600 text-white' : (hit ? 'bg-emerald-500 text-white' : 'bg-white text-gray-800');
+                            gridHtml += `<div class="h-8 rounded border flex items-center justify-center font-black text-xs ${cls} ${isKeyBall ? 'ring-2 ring-yellow-400' : ''}">${n}</div>`;
+                        }
                     }
                     gridHtml += `</div>`;
                 }
                 gridHtml += `</div>`;
             }
-            container.innerHTML = `<div class="flex flex-col items-center text-center space-y-1.5"><div class="font-broadcast font-black text-lg">CARTÓN #${String(cardId).padStart(4,'0')}${veredictoBadge}</div><span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs">${formatBuyerText(state.soldCardsMap[cardId])}</span>${gridHtml}</div>`;
+
+            container.innerHTML = `
+                <div class="w-full flex flex-col items-center text-center space-y-2">
+                    <div class="font-broadcast font-black text-lg text-gray-900">CARTÓN #${String(cardId).padStart(4, '0')}</div>
+                    <div class="w-full space-y-2">${badgesHtml}</div>
+                    <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs">${formatBuyerText(state.soldCardsMap[cardId])}</span>
+                    ${gridHtml}
+                </div>`;
         }
 
         function renderFinalistsModalList() {
@@ -1815,11 +2162,12 @@
             if (state.drawnBalls.length === 0) return showToast('No hay bolas cantadas para exportar.');
             const totalCards = Object.keys(state.mode === 75 ? state.cards75 : state.cards90).length;
             let txt = `==================================================\n   ACTA DE AUDITORÍA - TABLERO BROADCAST\n==================================================\n`;
-            txt += `ORGANIZACIÓN: ${state.orgName}\nSORTEO: ${state.fechaActual}\nMODALIDAD: ${state.mode} Bolas\nCARTONES EN JUEGO: ${totalCards}\nFECHA REPORTE: ${new Date().toLocaleString()}\n\n`;
+            txt += `ORGANIZACIÓN: ${state.orgName}\nSORTEO: ${state.fechaActual}\nMODALIDAD: ${state.mode} Bolas\nREGLA DE RECLAMO: ${getClaimPolicyLabel()}\nCARTONES EN JUEGO: ${totalCards}\nFECHA REPORTE: ${new Date().toLocaleString()}\n\n`;
             txt += `BOLAS CANTADAS (${state.drawnBalls.length}):\n${state.drawnBalls.join(' - ')}\n\nGANADORES REGISTRADOS:\n--------------------------------------------------\n`;
             if (state.winnersHistoryLog.length === 0) txt += `Sin ganadores registrados.\n`;
             else state.winnersHistoryLog.forEach((w, i) => {
-                txt += `${i+1}. CARTÓN #${String(w.cardId).padStart(4,'0')} | PREMIO: ${w.patternName} | BOLA: ${w.lastBall}\n   COMPRADOR: ${w.client} | VENDEDOR: ${w.seller}\n--------------------------------------------------\n`;
+                const st = w.status ? ` | ESTADO: ${w.status}` : '';
+                txt += `${i+1}. CARTÓN #${String(w.cardId).padStart(4,'0')} | PREMIO: ${w.patternName} | BOLA: ${w.lastBall}${st}\n   COMPRADOR: ${w.client} | VENDEDOR: ${w.seller}\n--------------------------------------------------\n`;
             });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }));
@@ -1835,8 +2183,10 @@
             if (id === 'verifierModal') {
                 const inp = document.getElementById('searchCardInput');
                 const box = document.getElementById('manualSearchResultContainer');
+                const pol = document.getElementById('verifierPolicyInfo');
+                if (pol) pol.textContent = `Regla activa: ${getClaimPolicyLabel()}`;
                 if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 80); }
-                if (box) box.innerHTML = '<p class="text-xs text-gray-400">Escribe el número del cartón recibido por WhatsApp para verificarlo.</p>';
+                if (box) box.innerHTML = '<p class="text-xs text-gray-400 text-center">Escribe el número del cartón recibido por WhatsApp para verificar si ganó en la bola actual, dentro de tolerancia o si caducó.</p>';
             }
             if (id === 'patternsModal') renderPatternsModalContent();
             if (id === 'finalistsModal') renderFinalistsModalList();
@@ -1850,7 +2200,7 @@
         function confirmResetBoard() {
             pendingConfirmCb = () => {
                 stopAutoPlay();
-                state.drawnBalls = []; state.drawnSet.clear(); state.currentWinners = []; state.currentFinalists = []; state.winnersHistoryLog = [];
+                state.drawnBalls = []; state.drawnSet.clear(); state.currentWinners = []; state.allCompletedWins = []; state.closedCompletedWins = []; state.currentFinalists = []; state.winnersHistoryLog = [];
                 clearSessionBackup();
                 renderMainBoard(); renderBottomBarStats(); evaluateAllCards(false);
                 showToast('Tablero reiniciado para nueva partida');
@@ -1980,12 +2330,42 @@
             state.claimTimerEnabled = document.getElementById('chkClaimTimer')?.checked || false;
             state.claimMinutes = parseFloat(document.getElementById('inputClaimMinutes')?.value) || 2;
             state.claimWhatsapp = (document.getElementById('inputClaimWhatsapp')?.value || '').trim();
-            state.claimInstruction = (document.getElementById('inputClaimInstruction')?.value || '').trim() || 'Envía la palabra "BINGO" y la foto de tu cartón al WhatsApp:';
+            state.claimInstruction = (document.getElementById('inputClaimInstruction')?.value || '').trim() || 'Envía la palabra "BINGO" y tu número de cartón al WhatsApp:';
             state.hideWinnersSecret = document.getElementById('chkHideWinnersSecret')?.checked !== false;
+            state.claimPolicy = document.getElementById('selectClaimPolicy')?.value || 'grace';
+            state.claimGraceBalls = Math.max(1, Math.min(30, parseInt(document.getElementById('inputClaimGraceBalls')?.value, 10) || 3));
+
+            const graceWrap = document.getElementById('graceBallsWrapper');
+            const graceInp = document.getElementById('inputClaimGraceBalls');
+            if (graceWrap && graceInp) {
+                const isGrace = state.claimPolicy === 'grace';
+                graceInp.disabled = !isGrace;
+                graceWrap.classList.toggle('opacity-40', !isGrace);
+            }
+
+            const sumEl = document.getElementById('claimPolicySummary');
+            if (sumEl) {
+                if (state.claimPolicy === 'strict') {
+                    sumEl.textContent = 'Regla estricta: solo vale reclamar con la bola actual. Si sale la siguiente bola sin reclamo, ese cartón caduca para esa figura.';
+                } else if (state.claimPolicy === 'grace') {
+                    sumEl.textContent = `Si nadie reclama a tiempo, puedes seguir sacando bolas y aceptar un reclamo hasta ${state.claimGraceBalls} bola${state.claimGraceBalls === 1 ? '' : 's'} después mientras nadie más gane la figura.`;
+                } else {
+                    sumEl.textContent = 'Modo abierto: cualquier cartón que ya completó la figura puede reclamar en cualquier momento mientras la figura no haya sido cerrada.';
+                }
+            }
+
+            const verPol = document.getElementById('verifierPolicyInfo');
+            if (verPol) verPol.textContent = `Regla activa: ${getClaimPolicyLabel()}`;
+
             try {
                 localStorage.setItem('bingoBroadcastClaimCfg', JSON.stringify({
-                    en: state.claimTimerEnabled, min: state.claimMinutes, wa: state.claimWhatsapp,
-                    inst: state.claimInstruction, hide: state.hideWinnersSecret
+                    en: state.claimTimerEnabled,
+                    min: state.claimMinutes,
+                    wa: state.claimWhatsapp,
+                    inst: state.claimInstruction,
+                    hide: state.hideWinnersSecret,
+                    pol: state.claimPolicy,
+                    grace: state.claimGraceBalls
                 }));
             } catch (e) {}
         }
@@ -1993,15 +2373,18 @@
         function restoreClaimConfig() {
             try {
                 const raw = localStorage.getItem('bingoBroadcastClaimCfg');
-                if (!raw) return;
-                const c = JSON.parse(raw);
-                if (document.getElementById('chkClaimTimer')) document.getElementById('chkClaimTimer').checked = Boolean(c.en);
-                if (document.getElementById('inputClaimMinutes') && c.min) document.getElementById('inputClaimMinutes').value = c.min;
-                if (document.getElementById('inputClaimWhatsapp') && c.wa) document.getElementById('inputClaimWhatsapp').value = c.wa;
-                if (document.getElementById('inputClaimInstruction') && c.inst) document.getElementById('inputClaimInstruction').value = c.inst;
-                if (document.getElementById('chkHideWinnersSecret')) document.getElementById('chkHideWinnersSecret').checked = c.hide !== false;
-                syncClaimConfig();
+                if (raw) {
+                    const c = JSON.parse(raw);
+                    if (document.getElementById('chkClaimTimer')) document.getElementById('chkClaimTimer').checked = Boolean(c.en);
+                    if (document.getElementById('inputClaimMinutes') && c.min) document.getElementById('inputClaimMinutes').value = c.min;
+                    if (document.getElementById('inputClaimWhatsapp') && c.wa) document.getElementById('inputClaimWhatsapp').value = c.wa;
+                    if (document.getElementById('inputClaimInstruction') && c.inst) document.getElementById('inputClaimInstruction').value = c.inst;
+                    if (document.getElementById('chkHideWinnersSecret')) document.getElementById('chkHideWinnersSecret').checked = c.hide !== false;
+                    if (document.getElementById('selectClaimPolicy') && c.pol) document.getElementById('selectClaimPolicy').value = c.pol;
+                    if (document.getElementById('inputClaimGraceBalls') && c.grace) document.getElementById('inputClaimGraceBalls').value = c.grace;
+                }
             } catch (e) {}
+            syncClaimConfig();
         }
 
         function formatMMSS(totalSec) {
@@ -2019,6 +2402,8 @@
             document.getElementById('claimBallNum').textContent = lastBall ?? '--';
             document.getElementById('claimPatternTitle').textContent = patternsUnicos;
             document.getElementById('claimInstructionDisplay').textContent = state.claimInstruction;
+            const polPill = document.getElementById('claimPolicyPill');
+            if (polPill) polPill.textContent = `Regla: ${getClaimPolicyLabel()}`;
 
             const waBox = document.getElementById('claimWhatsappDisplay');
             if (state.claimWhatsapp) {
@@ -2081,6 +2466,16 @@
             closeClaimTimerModal();
             state.selectedWinnerIndex = 0;
             openWinnerSplitView();
+        }
+        function continuarSinReclamo() {
+            closeClaimTimerModal();
+            if (state.claimPolicy === 'strict') {
+                showToast('Sin reclamo a tiempo. Saca la siguiente bola para continuar buscando nuevo ganador.');
+            } else if (state.claimPolicy === 'grace') {
+                showToast(`Sin reclamo aún. Sigue sacando bolas (se mantiene tolerancia de ${state.claimGraceBalls} bola${state.claimGraceBalls === 1 ? '' : 's'}).`);
+            } else {
+                showToast('Sin reclamo aún. La figura sigue abierta mientras continúas sacando bolas.');
+            }
         }
         function cerrarFiguraSinRevelar() {
             closeClaimTimerModal();
