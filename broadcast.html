@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tablero Digital Broadcast - Bingo En Vivo</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="./config.js?v=1796849041519"></script>
-    <script src="./api.js?v=1796849041519"></script>
+    <script src="./config.js?v=1796850866550"></script>
+    <script src="./api.js?v=1796850866550"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Montserrat:wght@700;800;900&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="icon" type="image/png" href="./favicon.png?v=1796849041519">
-    <link rel="apple-touch-icon" href="./favicon.png?v=1796849041519">
+    <link rel="icon" type="image/png" href="./favicon.png?v=1796850866550">
+    <link rel="apple-touch-icon" href="./favicon.png?v=1796850866550">
 
     <style>
         :root {
@@ -417,6 +417,7 @@
                     </button>
                 </div>
 
+                <div id="winnerTieBanner" class="hidden w-full px-3 py-2 rounded-xl bg-amber-500/20 border-2 border-amber-400 text-amber-200 text-xs font-black uppercase tracking-wide text-center my-1 animate-pulse"></div>
                 <div id="winningCardsTabs" class="w-full flex flex-wrap items-center justify-center gap-2 my-1 max-h-20 overflow-y-auto p-1"></div>
 
                 <h2 id="winnerCardHeaderTitle" class="font-broadcast font-black text-3xl sm:text-4xl lg:text-5xl text-white tracking-tight my-1">CARTÓN 0000</h2>
@@ -442,13 +443,18 @@
                     <i class="fa-solid fa-check text-2xl"></i>
                     <span id="winnerCompletedFigureText">COMPLETÓ LA FIGURA</span>
                 </div>
-                <div class="flex flex-wrap items-center justify-center gap-2 w-full">
-                    <button onclick="markWinningPatternAsCompleted()" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wide shadow-lg flex items-center justify-center gap-2 transition">
-                        <i class="fa-solid fa-square-check"></i> Desmarcar Figura y Continuar
+                <div class="flex flex-col gap-2 w-full">
+                    <button id="btnConfirmAllTied" onclick="markWinningPatternAsCompleted(true)" class="hidden w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-xs sm:text-sm uppercase tracking-wide shadow-lg flex items-center justify-center gap-2 transition">
+                        <i class="fa-solid fa-users"></i> <span id="btnConfirmAllTiedText">Confirmar TODOS los empatados y Cerrar</span>
                     </button>
-                    <button onclick="closeWinnerSplitView()" class="py-2.5 px-4 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-gray-200 font-bold text-xs sm:text-sm transition">
-                        Volver
-                    </button>
+                    <div class="flex flex-wrap items-center justify-center gap-2 w-full">
+                        <button id="btnConfirmSingleWinner" onclick="markWinningPatternAsCompleted(false)" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wide shadow-lg flex items-center justify-center gap-2 transition">
+                            <i class="fa-solid fa-square-check"></i> <span id="btnConfirmSingleWinnerText">Confirmar Ganador y Cerrar Figura</span>
+                        </button>
+                        <button onclick="closeWinnerSplitView()" class="py-2.5 px-4 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-gray-200 font-bold text-xs sm:text-sm transition">
+                            Volver
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1090,22 +1096,38 @@
 
         function getActivePatterns() {
             const list = state.mode === 75 ? state.patterns75 : state.patterns90;
-            const active = list.filter(p => p.active && !p.completed);
-            if (active.length === 0 && list.length > 0) {
-                list[0].active = true; list[0].completed = false;
-                return [list[0]];
-            }
-            return active;
+            return list.filter(p => p.active && !p.completed);
         }
 
         function renderTopRightMiniPattern() {
             const activeList = getActivePatterns();
+            const fullList = state.mode === 75 ? state.patterns75 : state.patterns90;
+            document.getElementById('activePatternsCountBadge').textContent = activeList.length;
+
+            const renderQuickButtons = () => {
+                document.getElementById('quickActivePatternsCheckboxes').innerHTML = fullList.map(pat => {
+                    const isChecked = pat.active && !pat.completed;
+                    return `<button type="button" onclick="togglePatternSelection(${state.mode}, '${pat.id}')" class="px-1.5 py-0.5 rounded text-[9px] font-extrabold border transition flex items-center gap-1 ${isChecked ? 'bg-red-600 text-white border-red-700 shadow-sm' : pat.completed ? 'bg-emerald-100 text-emerald-800 border-emerald-300 line-through opacity-75' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-100'}"><i class="fa-solid ${isChecked ? 'fa-square-check' : pat.completed ? 'fa-trophy' : 'fa-square'} text-[8px]"></i><span class="truncate max-w-[90px]">${pat.name}</span></button>`;
+                }).join('');
+            };
+
+            if (activeList.length === 0) {
+                document.getElementById('currentPatternNameTop').textContent = 'SORTEO FINALIZADO';
+                const container = document.getElementById('miniPatternContainer');
+                if (container) {
+                    container.innerHTML = `<div class="bg-emerald-50 border border-emerald-300 rounded p-2 text-center text-[10px] font-extrabold text-emerald-900 leading-snug">🏁 ¡Todas las figuras jugadas!<div class="text-[9px] font-semibold text-emerald-700 mt-0.5">Activa otra abajo si harás ronda extra</div></div>`;
+                }
+                const tabsEl = document.getElementById('activePatternsMiniTabs');
+                if (tabsEl) {
+                    tabsEl.innerHTML = `<span class="text-emerald-700 font-bold">0 activas</span><button onclick="openModal('patternsModal')" class="text-red-600 font-bold hover:underline">Elegir figura</button>`;
+                }
+                renderQuickButtons();
+                return;
+            }
+
             if (state.previewPatternIndex >= activeList.length) state.previewPatternIndex = 0;
             const currentPattern = activeList[state.previewPatternIndex];
-            if (!currentPattern) return;
-
             document.getElementById('currentPatternNameTop').textContent = currentPattern.name;
-            document.getElementById('activePatternsCountBadge').textContent = activeList.length;
 
             const container = document.getElementById('miniPatternContainer');
             if (state.mode === 75) {
@@ -1148,11 +1170,7 @@
                 tabsEl.innerHTML = `<span class="text-gray-600 font-bold truncate">${currentPattern.name}</span><button onclick="openModal('patternsModal')" class="text-red-600 font-bold hover:underline">+ Crear</button>`;
             }
 
-            const fullList = state.mode === 75 ? state.patterns75 : state.patterns90;
-            document.getElementById('quickActivePatternsCheckboxes').innerHTML = fullList.map(pat => {
-                const isChecked = pat.active && !pat.completed;
-                return `<button type="button" onclick="togglePatternSelection(${state.mode}, '${pat.id}')" class="px-1.5 py-0.5 rounded text-[9px] font-extrabold border transition flex items-center gap-1 ${isChecked ? 'bg-red-600 text-white border-red-700 shadow-sm' : pat.completed ? 'bg-emerald-100 text-emerald-800 border-emerald-300 line-through opacity-75' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-100'}"><i class="fa-solid ${isChecked ? 'fa-square-check' : pat.completed ? 'fa-trophy' : 'fa-square'} text-[8px]"></i><span class="truncate max-w-[90px]">${pat.name}</span></button>`;
-            }).join('');
+            renderQuickButtons();
         }
 
         function cyclePreviewPattern(delta) {
@@ -1412,6 +1430,7 @@
 
         function toggleAutoPlay() { state.autoPlayTimer ? stopAutoPlay() : startAutoPlay(); }
         function startAutoPlay() {
+            if (getActivePatterns().length === 0) return showToast('🏁 Todas las figuras ya fueron completadas. Activa una figura en Figuras para seguir.');
             if (state.drawnBalls.length >= state.mode) return showToast('Tablero completo.');
             state.autoPlayIntervalMs = parseInt(document.getElementById('autoSpeedSelect').value, 10) || 4000;
             document.getElementById('autoPlayIcon').className = 'fa-solid fa-pause';
@@ -1776,6 +1795,11 @@
                 pillLabel.textContent = fc === 1 ? 'Cartón finalista' : `Finalistas (${fc})`;
                 pillValue.textContent = `#${fItem.cardId}`;
                 pillValue.classList.remove('hidden');
+            } else if (getActivePatterns().length === 0) {
+                pillDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
+                pillLabel.textContent = '🏁 Sorteo finalizado';
+                pillValue.textContent = 'Todas las figuras jugadas';
+                pillValue.classList.remove('hidden');
             } else {
                 pillDot.className = 'w-2.5 h-2.5 rounded-full bg-gray-400 shrink-0';
                 pillLabel.textContent = state.drawnBalls.length > 0 ? 'Sorteo en curso' : 'En espera de jugadas';
@@ -1904,8 +1928,33 @@
             document.getElementById('winnerCompletedFigureText').textContent = `COMPLETÓ: ${win.patternName}${lateTag}`;
             document.getElementById('winnerBuyerInfo').textContent = formatBuyerText(win.buyerInfo);
 
+            const tiedSamePattern = state.currentWinners.filter(w => w.patternId === win.patternId);
+            const tieBanner = document.getElementById('winnerTieBanner');
+            const btnAllTied = document.getElementById('btnConfirmAllTied');
+            const btnAllTiedTxt = document.getElementById('btnConfirmAllTiedText');
+            const btnSingleTxt = document.getElementById('btnConfirmSingleWinnerText');
+
+            if (tieBanner) {
+                if (tiedSamePattern.length > 1) {
+                    tieBanner.textContent = `⚡ ¡EMPATE! ${tiedSamePattern.length} cartones ganaron esta figura con bola #${winBall} (Premio repartible)`;
+                    tieBanner.classList.remove('hidden');
+                } else {
+                    tieBanner.classList.add('hidden');
+                }
+            }
+            if (btnAllTied && btnAllTiedTxt && btnSingleTxt) {
+                if (tiedSamePattern.length > 1) {
+                    btnAllTied.classList.remove('hidden');
+                    btnAllTiedTxt.textContent = `Confirmar TODOS los empatados (${tiedSamePattern.length}) y Cerrar`;
+                    btnSingleTxt.textContent = `Confirmar solo #${String(win.cardId).padStart(4, '0')} y Cerrar`;
+                } else {
+                    btnAllTied.classList.add('hidden');
+                    btnSingleTxt.textContent = 'Confirmar Ganador y Cerrar Figura';
+                }
+            }
+
             document.getElementById('winningCardsTabs').innerHTML = state.currentWinners.map((w, idx) =>
-                `<button onclick="selectWinnerTab(${idx})" class="px-3 py-1 rounded-lg font-extrabold text-xs transition ${idx===state.selectedWinnerIndex ? 'bg-emerald-500 text-black shadow-lg' : 'bg-neutral-800 text-gray-300'}">#${w.cardId} (${w.patternName})</button>`
+                `<button onclick="selectWinnerTab(${idx})" class="px-3 py-1.5 rounded-lg font-extrabold text-xs transition border ${idx===state.selectedWinnerIndex ? 'bg-emerald-500 text-black border-emerald-300 shadow-lg scale-105' : 'bg-neutral-800 text-gray-200 border-neutral-600 hover:bg-neutral-700'}">#${String(w.cardId).padStart(4, '0')} (${w.patternName})</button>`
             ).join('');
 
             const cardGridEl = document.getElementById('winnerGraphicCardGrid');
@@ -1945,29 +1994,81 @@
             }
         }
 
-        function markWinningPatternAsCompleted() {
+        function markWinningPatternAsCompleted(confirmAllTied = false) {
             if (state.currentWinners.length === 0) return;
             const win = state.currentWinners[state.selectedWinnerIndex] || state.currentWinners[0];
             const list = state.mode === 75 ? state.patterns75 : state.patterns90;
             const pat = list.find(p => p.id === win.patternId);
             if (pat) { pat.completed = true; pat.active = false; }
-            state.winnersHistoryLog.forEach(item => {
-                if (item.patternId === win.patternId && String(item.cardId) === String(win.cardId)) {
-                    item.status = (win.ballsAgo && win.ballsAgo > 0)
-                        ? `Confirmado (reclamo tras ${win.ballsAgo} bola${win.ballsAgo === 1 ? '' : 's'})`
-                        : 'Confirmado / Premiado';
+
+            const tiedSamePattern = state.currentWinners.filter(w => w.patternId === win.patternId);
+            const targets = confirmAllTied ? tiedSamePattern : [win];
+
+            targets.forEach(t => {
+                const isTie = confirmAllTied && tiedSamePattern.length > 1;
+                const statusText = (t.ballsAgo && t.ballsAgo > 0)
+                    ? `Confirmado (reclamo tras ${t.ballsAgo} bola${t.ballsAgo === 1 ? '' : 's'})`
+                    : (isTie ? 'Confirmado / Premiado (Empate repartible)' : 'Confirmado / Premiado');
+
+                const existing = state.winnersHistoryLog.find(item =>
+                    item.patternId === t.patternId && String(item.cardId) === String(t.cardId)
+                );
+                if (existing) {
+                    existing.status = statusText;
+                } else {
+                    state.winnersHistoryLog.push({
+                        cardId: t.cardId,
+                        patternId: t.patternId,
+                        patternName: t.patternName,
+                        lastBall: t.lastBall,
+                        client: t.buyerInfo ? t.buyerInfo.client : 'Participante',
+                        seller: t.buyerInfo ? t.buyerInfo.seller : 'Organización',
+                        status: statusText
+                    });
                 }
             });
-            if (list.filter(p => p.active && !p.completed).length === 0) {
-                const next = list.find(p => !p.completed);
-                if (next) next.active = true;
-            }
+
             saveSessionBackup();
             closeWinnerSplitView();
             renderTopRightMiniPattern();
             renderPatternsModalContent();
             evaluateAllCards(false);
-            showToast('Figura marcada como jugada. ¡Continúa el sorteo!');
+
+            const restantes = getActivePatterns().length;
+            if (restantes === 0) {
+                showToast('🏁 ¡Todas las figuras del sorteo han sido completadas!');
+            } else {
+                showToast(confirmAllTied && tiedSamePattern.length > 1
+                    ? `✅ ${tiedSamePattern.length} ganadores confirmados (empate). ¡Continúa el sorteo!`
+                    : '✅ Figura cerrada y confirmada. ¡Continúa el sorteo!');
+            }
+        }
+
+        function confirmarEmpateEnActa(cardId, patternId) {
+            const match = (state.closedCompletedWins || []).find(w =>
+                String(w.cardId) === String(cardId) && String(w.patternId) === String(patternId)
+            );
+            if (!match) return showToast('No se encontró el registro de esa figura cerrada.');
+
+            const existing = state.winnersHistoryLog.find(x =>
+                String(x.cardId) === String(cardId) && x.patternId === patternId
+            );
+            if (existing) {
+                existing.status = 'Confirmado / Premiado (Empate repartible)';
+            } else {
+                state.winnersHistoryLog.push({
+                    cardId: match.cardId,
+                    patternId: match.patternId,
+                    patternName: match.patternName,
+                    lastBall: match.lastBall,
+                    client: match.buyerInfo ? match.buyerInfo.client : 'Participante',
+                    seller: match.buyerInfo ? match.buyerInfo.seller : 'Organización',
+                    status: 'Confirmado / Premiado (Empate repartible)'
+                });
+            }
+            saveSessionBackup();
+            showToast(`🤝 Cartón #${String(cardId).padStart(4, '0')} confirmado como empate en el Acta`);
+            handleManualCardSearch({ preventDefault: () => {} });
         }
 
         function aceptarGanadorManual(cardId, patternId) {
@@ -2042,8 +2143,8 @@
 
                 badgesHtml = activeMatches.map(w => {
                     const elig = getClaimEligibilityStatus(w);
-                    const safeCard = String(cardId).replace(/'/g, "\'");
-                    const safePat = String(w.patternId).replace(/'/g, "\'");
+                    const safeCard = String(cardId).replace(/'/g, "\\'");
+                    const safePat = String(w.patternId).replace(/'/g, "\\'");
                     const bolasTxt = w.ballsAgo === 1 ? '1 bola' : `${w.ballsAgo} bolas`;
 
                     if (elig.status === 'CURRENT') {
@@ -2086,12 +2187,38 @@
                             <div class="text-[10px] text-red-700 font-semibold">Este cartón sigue participando para las demás figuras activas.</div>
                         </div>`;
                 }).join('');
-            } else {
+            } else if (closedMatches.length === 0) {
                 badgesHtml = `<div class="w-full py-2 px-3 rounded-xl bg-amber-100 text-amber-900 font-bold text-xs border border-amber-300">ℹ️ Cartón activo — Aún no completa ninguna figura en juego</div>`;
-                if (closedMatches.length > 0) {
-                    const names = closedMatches.map(c => c.patternName).join(', ');
-                    badgesHtml += `<div class="w-full py-1.5 px-3 rounded-xl bg-gray-100 text-gray-600 font-semibold text-[11px] border border-gray-200">Nota: ya completó figura(s) cerrada(s): ${names}</div>`;
+            }
+
+            if (closedMatches.length > 0) {
+                closedMatches.sort((a, b) => a.ballsAgo - b.ballsAgo);
+                if (activeMatches.length === 0) {
+                    highlightWinBall = closedMatches[0].lastBall;
+                    highlightWinSet = new Set(closedMatches[0].winningNumbers || []);
                 }
+                badgesHtml += closedMatches.map(c => {
+                    const logRec = state.winnersHistoryLog.find(x => String(x.cardId) === String(cardId) && x.patternId === c.patternId);
+                    const yaConfirmado = logRec && /confirmado|premiado|aceptado/i.test(logRec.status || '');
+                    const safeCard = String(cardId).replace(/'/g, "\\'");
+                    const safePat = String(c.patternId).replace(/'/g, "\\'");
+                    if (yaConfirmado) {
+                        return `
+                            <div class="w-full p-2.5 rounded-xl bg-emerald-50 text-emerald-900 border-2 border-emerald-300 space-y-0.5">
+                                <div class="font-black text-xs uppercase">🏆 YA PREMIADO — ${c.patternName}</div>
+                                <div class="text-[11px] font-semibold">Completó en la bola #${c.lastBall} · ${logRec.status}</div>
+                            </div>`;
+                    }
+                    const estadoTxt = logRec && logRec.status ? logRec.status : 'Figura ya cerrada';
+                    return `
+                        <div class="w-full p-2.5 rounded-xl bg-indigo-50 text-indigo-950 border-2 border-indigo-200 space-y-1.5">
+                            <div class="font-black text-xs uppercase">🏁 FIGURA CERRADA — ${c.patternName}</div>
+                            <div class="text-[11px] font-semibold">Completó en la bola #${c.lastBall} (${estadoTxt})</div>
+                            <button type="button" onclick="confirmarEmpateEnActa('${safeCard}', '${safePat}')" class="w-full py-1.5 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] uppercase shadow transition">
+                                <i class="fa-solid fa-handshake mr-1"></i> Registrar como Empate Confirmado en Acta
+                            </button>
+                        </div>`;
+                }).join('');
             }
 
             let gridHtml = '';
