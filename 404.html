@@ -5,19 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>BingoPro · Plataforma Multi-SaaS</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="./config.js?v=1796396321645"></script>
-    <script src="./api.js?v=1796396321645"></script>
-    <script src="./mfa-ui.js?v=1796396321645"></script>
-    <script src="./digital-a4-studio.js?v=1796396321645"></script>
+    <script src="./config.js?v=1797862889140"></script>
+    <script src="./api.js?v=1797862889140"></script>
+    <script src="./mfa-ui.js?v=1797862889140"></script>
+    <script src="./digital-a4-studio.js?v=1797862889140"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
-    <script src="./studio-presets.js?v=1796396321645"></script>
-    <script src="./studio-editor.js?v=1796396321645"></script>
+    <script src="./studio-presets.js?v=1797862889140"></script>
+    <script src="./studio-editor.js?v=1797862889140"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="icon" type="image/png" href="./favicon.png?v=1796396321645">
-    <link rel="apple-touch-icon" href="./favicon.png?v=1796396321645">
-    <link rel="stylesheet" href="./styles.css?v=1796396321645">
+    <link rel="icon" type="image/png" href="./favicon.png?v=1797862889140">
+    <link rel="apple-touch-icon" href="./favicon.png?v=1797862889140">
+    <link rel="stylesheet" href="./styles.css?v=1797862889140">
 </head>
 <body class="bg-gray-200 text-gray-800 antialiased">
     
@@ -297,6 +297,23 @@
                         <div class="p-4 text-center text-xs text-gray-400">Cargando historial...</div>
                     </div>
                 </div>
+
+                <!-- ÚLTIMOS DESPACHOS: REENVIAR WHATSAPP SIN DUPLICAR Y DESHACER RECIENTES -->
+                <div class="mt-4">
+                    <button type="button" onclick="toggleUltimasVentas()" class="w-full flex justify-between items-center bg-white p-4 rounded-2xl shadow-sm border border-gray-100 focus:outline-none transition active:scale-95">
+                        <div class="flex items-center gap-2">
+                            <h3 class="text-sm font-bold text-gray-700 uppercase tracking-wider">📲 Últimos Despachos (Reenviar)</h3>
+                            <span id="badge-ultimas-ventas" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-700">0</span>
+                        </div>
+                        <i id="icono-ultimas-ventas" class="fa-solid fa-chevron-up text-gray-500"></i>
+                    </button>
+
+                    <div id="contenedor-ultimas-ventas" class="mt-2 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden transition-all">
+                        <div id="d-ultimas-ventas-lista" class="divide-y divide-gray-100 max-h-80 overflow-y-auto">
+                            <div class="p-4 text-center text-xs text-gray-400">Cargando despachos recientes...</div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -348,8 +365,9 @@
                         </div>
                         
                         <div id="modo-rapido">
-                            <input type="tel" id="r-tel" placeholder="WhatsApp (Con o sin +593)">
-                            <input type="text" id="r-nom" placeholder="Nombre">
+                            <input type="tel" id="r-tel" inputmode="tel" autocomplete="off" oninput="validarInputWhatsAppUI('r-tel', 'r-tel-status')" placeholder="WhatsApp (Ej: 0999017093 o 593999017093)">
+                            <div id="r-tel-status" class="hidden text-[11px] font-bold -mt-2 mb-3 px-2 py-1 rounded-lg"></div>
+                            <input type="text" id="r-nom" placeholder="Nombre completo del cliente">
                         </div>
                         
                         <div id="modo-buscar" class="hidden">
@@ -362,6 +380,7 @@
                                 <div id="b-datos" class="font-bold text-blue-900 text-sm"></div>
                                 <button onclick="limpiarC()" class="text-red-500 bg-red-100 w-8 h-8 rounded-full"><i class="fa-solid fa-times"></i></button>
                             </div>
+                            <div id="b-sel-wa-warn" class="hidden mt-2 text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></div>
                         </div>
                     </div>
                     <button onclick="vender()" id="b-vender" class="w-full bg-green-500 hover:bg-green-600 text-white font-black h-14 rounded-2xl shadow-lg mt-2 text-lg flex items-center justify-center gap-2 transition">
@@ -376,7 +395,8 @@
         <div id="v-add" class="view">
             <h2 class="text-2xl font-bold mb-6 text-gray-800">Registrar Cliente</h2>
             <input type="text" id="a-nom" placeholder="Nombre Completo">
-            <input type="tel" id="a-tel" placeholder="WhatsApp">
+            <input type="tel" id="a-tel" inputmode="tel" autocomplete="off" oninput="validarInputWhatsAppUI('a-tel', 'a-tel-status')" placeholder="WhatsApp (Ej: 0999017093 o 593999017093)">
+            <div id="a-tel-status" class="hidden text-[11px] font-bold -mt-2 mb-3 px-2 py-1 rounded-lg"></div>
             <input type="email" id="a-cor" placeholder="Correo (Opcional)">
             <button onclick="guardarC()" id="b-guardar" class="w-full bg-blue-600 text-white font-bold h-14 rounded-2xl mt-4">Guardar</button>
         </div>
@@ -1751,8 +1771,107 @@
         </div>
     </div>
 
-    <script src="./app.js?v=1796396321645"></script>
-    <script src="./imprenta.js?v=1796396321645"></script>
-    <script src="./verificador.js?v=1796396321645"></script>
+    <!-- MODAL POST-DESPACHO: ENVÍO DIRECTO POR WHATSAPP + CONFIRMACIÓN / DESHACER -->
+    <div id="modal-post-despacho" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm items-center justify-center p-4 hidden z-[90]">
+        <div class="bg-white rounded-3xl shadow-2xl p-5 sm:p-6 w-full max-w-md space-y-4">
+            <div class="text-center space-y-1">
+                <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-2xl">
+                    <i class="fa-solid fa-file-circle-check"></i>
+                </div>
+                <h3 class="text-lg font-black text-gray-900">¡Cartones Listos para Enviar!</h3>
+                <p class="text-xs text-gray-500">Toca el botón verde para abrir WhatsApp con el contacto y el PDF precargados.</p>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs space-y-1.5">
+                <div class="flex justify-between items-center gap-2">
+                    <span class="text-gray-500 font-bold">Cliente:</span>
+                    <span id="pd-cliente" class="font-black text-gray-900 text-right truncate">--</span>
+                </div>
+                <div class="flex justify-between items-center gap-2">
+                    <span class="text-gray-500 font-bold">WhatsApp:</span>
+                    <span id="pd-telefono" class="font-mono font-black text-emerald-700">--</span>
+                </div>
+                <div class="flex justify-between items-center gap-2">
+                    <span class="text-gray-500 font-bold">Sorteo:</span>
+                    <span id="pd-sorteo" class="font-bold text-gray-800 text-right">--</span>
+                </div>
+                <div class="pt-1.5 border-t border-slate-200">
+                    <span class="text-gray-500 font-bold block mb-0.5">Cartones asignados (<span id="pd-cant">0</span>):</span>
+                    <div id="pd-cartones" class="font-mono font-black text-blue-700 text-[11px] break-words bg-white px-2.5 py-1.5 rounded-xl border border-slate-200">--</div>
+                </div>
+            </div>
+
+            <!-- PASO 1: ENLACE DIRECTO (TOQUE HUMANO REAL EN MÓVIL) -->
+            <div class="space-y-2">
+                <a id="pd-btn-wa" href="#" target="_blank" rel="noopener noreferrer" onclick="marcarWhatsAppAbierto()"
+                   class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black h-14 !rounded-2xl shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2.5 text-base active:scale-95 transition">
+                    <i class="fa-brands fa-whatsapp text-2xl"></i> Abrir WhatsApp y Enviar PDF
+                </a>
+
+                <div id="pd-wa-status" class="hidden text-center text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5">
+                    ✓ WhatsApp abierto. Si falló, vuelve a tocar arriba o usa "Copiar mensaje".
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="copiarMensajeDespachoActual()" class="h-10 !rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+                        <i class="fa-regular fa-copy"></i> Copiar mensaje
+                    </button>
+                    <a id="pd-btn-pdf" href="#" target="_blank" rel="noopener noreferrer" class="h-10 !rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+                        <i class="fa-solid fa-file-pdf"></i> Ver PDF
+                    </a>
+                </div>
+            </div>
+
+            <!-- PASO 2: CONFIRMAR ENVÍO O DESHACER SI HUBO ERROR -->
+            <div id="pd-confirm-actions" class="pt-3 border-t border-gray-200 space-y-2">
+                <p class="text-[11px] font-extrabold text-center text-gray-600 uppercase tracking-wide">¿Se envió correctamente al cliente?</p>
+                <button type="button" onclick="confirmarDespachoEnviado()" class="w-full h-12 !rounded-2xl bg-slate-900 hover:bg-black text-white font-black text-sm flex items-center justify-center gap-2 transition">
+                    <i class="fa-solid fa-circle-check text-emerald-400"></i> Sí, confirmado (Cerrar y Listo)
+                </button>
+                <button type="button" onclick="mostrarConfirmacionDeshacerModal()" class="w-full h-10 !rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+                    <i class="fa-solid fa-rotate-left"></i> Hubo error · Deshacer venta y liberar cartones
+                </button>
+            </div>
+
+            <!-- CONFIRMACIÓN SEGURA DE DESHACER -->
+            <div id="pd-undo-confirm" class="hidden pt-3 border-t border-red-200 bg-red-50 p-3.5 rounded-2xl space-y-2.5 text-center">
+                <p class="text-xs font-extrabold text-red-900">¿Seguro que deseas deshacer este despacho?</p>
+                <p class="text-[11px] text-red-700 leading-snug">Se liberarán los cartones a <b>Disponible</b>, se eliminará el PDF y se restaurará tu saldo. Tus datos quedarán llenos para corregir.</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="cancelarConfirmacionDeshacerModal()" class="h-10 !rounded-xl bg-white border border-gray-300 text-gray-700 font-bold text-xs">
+                        Cancelar
+                    </button>
+                    <button type="button" id="pd-btn-confirm-undo" onclick="ejecutarDeshacerDespachoModal()" class="h-10 !rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs shadow">
+                        Sí, liberar cartones
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DESHACER DESPACHO RECIENTE DESDE DASHBOARD -->
+    <div id="modal-deshacer-reciente" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm items-center justify-center p-4 hidden z-[90]">
+        <div class="bg-white rounded-3xl shadow-2xl p-6 w-full max-w-sm text-center space-y-4">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-red-100 text-red-600 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-rotate-left"></i>
+            </div>
+            <div>
+                <h3 class="text-lg font-black text-gray-900">¿Deshacer Despacho?</h3>
+                <p id="dr-detalle" class="text-xs text-gray-600 mt-1">Se liberarán los cartones y se anulará esta venta reciente.</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="cerrarModalDeshacerReciente()" class="h-11 !rounded-xl bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold text-xs">
+                    Cancelar
+                </button>
+                <button type="button" id="dr-btn-confirm" onclick="confirmarDeshacerReciente()" class="h-11 !rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs shadow">
+                    Sí, deshacer
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="./app.js?v=2"></script>
+    <script src="./imprenta.js?v=1797862889140"></script>
+    <script src="./verificador.js?v=1797862889140"></script>
 </body>
 </html>

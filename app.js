@@ -991,6 +991,231 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
             if(v === 'v-admin') setModoAdmin(App.modoAdm); 
         }
 
+        let ULTIMAS_VENTAS_CACHE = [];
+        let _DESHACER_RECIENTE_TRX = null;
+        let _DESPACHO_PENDIENTE = null;
+        let _ventaEnProceso = false;
+
+        // =====================================================================
+        // VALIDADOR Y NORMALIZADOR DE WHATSAPP (FASE 1 - ANTI ERRORES MÓVIL)
+        // =====================================================================
+        function normalizarYValidarWhatsApp(rawInput) {
+            const raw = String(rawInput || '').trim();
+            let digits = raw.replace(/\D/g, '');
+            if (!digits) {
+                return { ok: false, clean: '', msg: 'Ingresa el número de WhatsApp del cliente.' };
+            }
+
+            let nota = '';
+            // Auto-corrección inteligente para Ecuador (09XXXXXXXX -> 5939XXXXXXXX, 59309... -> 5939...)
+            if (/^09\d{8}$/.test(digits)) {
+                digits = '593' + digits.slice(1);
+                nota = 'Normalizado a Ecuador';
+            } else if (/^9\d{8}$/.test(digits)) {
+                digits = '593' + digits;
+                nota = 'Agregado +593';
+            } else if (/^59309\d{8}$/.test(digits)) {
+                digits = '593' + digits.slice(4);
+                nota = 'Corregido (se quitó el 0)';
+            }
+
+            if (digits.startsWith('0')) {
+                return { ok: false, clean: digits, msg: 'Quita el 0 inicial o escribe el celular de 10 dígitos (Ej: 0999017093).' };
+            }
+
+            if (digits.startsWith('593')) {
+                if (digits.length < 12) {
+                    const faltan = 12 - digits.length;
+                    return { ok: false, clean: digits, msg: `Falta${faltan === 1 ? '' : 'n'} ${faltan} dígito${faltan === 1 ? '' : 's'} para Ecuador (tiene ${digits.length}/12).` };
+                }
+                if (digits.length > 12) {
+                    const sobran = digits.length - 12;
+                    return { ok: false, clean: digits, msg: `Sobra${sobran === 1 ? '' : 'n'} ${sobran} dígito${sobran === 1 ? '' : 's'} (tiene ${digits.length}, Ecuador es 12).` };
+                }
+                if (digits[3] !== '9') {
+                    return { ok: false, clean: digits, msg: 'Un celular de Ecuador debe empezar con 5939...' };
+                }
+                return { ok: true, clean: digits, formatted: formatearWhatsAppLegible(digits), nota: nota || 'WhatsApp Ecuador válido' };
+            }
+
+            if (digits.length < 10 || digits.length > 15) {
+                return { ok: false, clean: digits, msg: `Número internacional inválido (${digits.length} dígitos; debe tener entre 10 y 15).` };
+            }
+
+            return { ok: true, clean: digits, formatted: '+' + digits, nota: 'WhatsApp internacional válido' };
+        }
+
+        function formatearWhatsAppLegible(digits) {
+            const d = String(digits || '').replace(/\D/g, '');
+            if (d.startsWith('593') && d.length === 12) {
+                return `+593 ${d.slice(3, 5)} ${d.slice(5, 8)} ${d.slice(8)}`;
+            }
+            return d ? '+' + d : '';
+        }
+
+        function validarInputWhatsAppUI(inputId, statusId) {
+            const inp = document.getElementById(inputId);
+            const st = document.getElementById(statusId);
+            if (!inp || !st) return;
+            const val = inp.value.trim();
+            if (!val) {
+                st.classList.add('hidden');
+                return;
+            }
+            const res = normalizarYValidarWhatsApp(val);
+            st.classList.remove('hidden');
+            if (res.ok) {
+                st.className = 'text-[11px] font-bold -mt-2 mb-3 px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200';
+                st.textContent = `✅ ${res.nota}: ${res.formatted}`;
+            } else {
+                st.className = 'text-[11px] font-bold -mt-2 mb-3 px-2.5 py-1 rounded-xl bg-red-50 text-red-700 border border-red-200';
+                st.textContent = `❌ ${res.msg}`;
+            }
+        }
+
+        function construirMensajeWhatsAppVenta(nomW, fechaStr, horaStr, linkCarton) {
+            const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+            let fechaBingo = String(fechaStr || '');
+            const horaBingo = String(horaStr || '');
+
+            if (fechaBingo && fechaBingo.includes('/')) {
+                const partes = fechaBingo.split('/');
+                const mesIdx = parseInt(partes[1], 10) - 1;
+                if (meses[mesIdx]) {
+                    fechaBingo = partes[0] + ' de ' + meses[mesIdx] + ' ' + partes[2];
+                }
+            }
+            const fechaHoraTxt = horaBingo ? `${fechaBingo} a las ${horaBingo}` : fechaBingo;
+            const detalleEntrega = linkCarton
+                ? (': ' + linkCarton)
+                : '. Te adjunto el archivo PDF oficial aquí mismo.';
+
+            return 'Hola ' + nomW + ', tus cartones de bingo oficial para el ' + fechaHoraTxt + detalleEntrega + '\n\n📢 ¡Únete a nuestro Canal Oficial para ver los números en vivo!: https://whatsapp.com/channel/0029VbBxZcF8PgsGSjJNtA3G';
+        }
+
+        function construirUrlWhatsAppDirecto(numW, textoMensaje) {
+            const clean = String(numW || '').replace(/\D/g, '');
+            return `https://api.whatsapp.com/send?phone=${encodeURIComponent(clean)}&text=${encodeURIComponent(textoMensaje)}`;
+        }
+
+        function renderUltimasVentasDashboard(lista) {
+            ULTIMAS_VENTAS_CACHE = Array.isArray(lista) ? lista : [];
+            const cont = document.getElementById('d-ultimas-ventas-lista');
+            const badge = document.getElementById('badge-ultimas-ventas');
+            if (badge) badge.textContent = ULTIMAS_VENTAS_CACHE.length;
+            if (!cont) return;
+
+            if (ULTIMAS_VENTAS_CACHE.length === 0) {
+                cont.innerHTML = '<div class="p-4 text-center text-xs text-gray-400">Aún no tienes despachos registrados.</div>';
+                return;
+            }
+
+            const mon = getMonedaActiva();
+            cont.innerHTML = ULTIMAS_VENTAS_CACHE.map((v, idx) => {
+                const valTel = normalizarYValidarWhatsApp(v.clienteTelefono || '');
+                const telClean = valTel.ok ? valTel.clean : String(v.clienteTelefono || '').replace(/\D/g, '');
+                const telShow = valTel.ok ? valTel.formatted : (telClean ? '+' + telClean : 'Sin teléfono');
+                const msg = construirMensajeWhatsAppVenta(v.clienteNombre || 'Cliente', v.fechaSolo || v.fechaBingo, v.horaSolo || '', v.linkCarton || '');
+                const waUrl = telClean ? construirUrlWhatsAppDirecto(telClean, msg) : '';
+
+                const btnWa = waUrl
+                    ? `<a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[11px] flex items-center gap-1 shadow-sm transition"><i class="fa-brands fa-whatsapp"></i> Reenviar</a>`
+                    : `<span class="px-2 py-1 rounded-xl bg-gray-100 text-gray-400 text-[10px] font-bold">Sin tel.</span>`;
+
+                const btnPdf = v.linkCarton
+                    ? `<a href="${v.linkCarton}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold text-[11px] flex items-center gap-1 transition"><i class="fa-solid fa-file-pdf"></i> PDF</a>`
+                    : '';
+
+                const btnUndo = v.puedeDeshacer
+                    ? `<button type="button" onclick="abrirModalDeshacerReciente(${idx})" class="px-2.5 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-[11px] flex items-center gap-1 transition"><i class="fa-solid fa-rotate-left"></i> Deshacer</button>`
+                    : '';
+
+                return `
+                    <div class="p-3.5 space-y-2 hover:bg-gray-50 transition">
+                        <div class="flex justify-between items-start gap-2">
+                            <div class="min-w-0">
+                                <div class="font-black text-sm text-gray-900 truncate">${v.clienteNombre || 'Cliente'}</div>
+                                <div class="text-[11px] text-gray-500 font-semibold">${telShow} · ${v.fechaVenta || ''}</div>
+                                <div class="text-[11px] text-blue-700 font-bold mt-0.5 break-words">🎫 ${v.cantidad} cart. (${v.cartonesIds || '-'})</div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <div class="font-black text-sm text-emerald-700">${mon}${Number(v.valor || 0).toFixed(2)}</div>
+                                <div class="text-[10px] text-gray-400 font-semibold">${v.fechaBingo || ''}</div>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                            ${btnWa}
+                            <button type="button" onclick="copiarMensajeVentaReciente(${idx})" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] flex items-center gap-1 transition">
+                                <i class="fa-regular fa-copy"></i> Copiar
+                            </button>
+                            ${btnPdf}
+                            ${btnUndo}
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        function toggleUltimasVentas() {
+            const cont = document.getElementById('contenedor-ultimas-ventas');
+            const ico = document.getElementById('icono-ultimas-ventas');
+            if (!cont || !ico) return;
+            if (cont.classList.contains('hidden')) {
+                cont.classList.remove('hidden');
+                ico.classList.replace('fa-chevron-down', 'fa-chevron-up');
+            } else {
+                cont.classList.add('hidden');
+                ico.classList.replace('fa-chevron-up', 'fa-chevron-down');
+            }
+        }
+
+        function copiarMensajeVentaReciente(idx) {
+            const v = ULTIMAS_VENTAS_CACHE[idx];
+            if (!v) return;
+            const msg = construirMensajeWhatsAppVenta(v.clienteNombre || 'Cliente', v.fechaSolo || v.fechaBingo, v.horaSolo || '', v.linkCarton || '');
+            copiarTextoPortapapeles_(msg, 'Mensaje y enlace copiados para pegar en WhatsApp');
+        }
+
+        function abrirModalDeshacerReciente(idx) {
+            const v = ULTIMAS_VENTAS_CACHE[idx];
+            if (!v || !v.trx) return;
+            _DESHACER_RECIENTE_TRX = v.trx;
+            const det = document.getElementById('dr-detalle');
+            if (det) {
+                det.innerHTML = `Se liberarán <b>${v.cantidad} cartones</b> (${v.cartonesIds}) de <b>${v.clienteNombre}</b> y se anulará la venta <code>${v.trx}</code>.`;
+            }
+            const m = document.getElementById('modal-deshacer-reciente');
+            if (m) { m.classList.remove('hidden'); m.style.display = 'flex'; }
+        }
+
+        function cerrarModalDeshacerReciente() {
+            _DESHACER_RECIENTE_TRX = null;
+            const m = document.getElementById('modal-deshacer-reciente');
+            if (m) { m.classList.add('hidden'); m.style.display = 'none'; }
+        }
+
+        async function confirmarDeshacerReciente() {
+            if (!_DESHACER_RECIENTE_TRX) return;
+            const btn = document.getElementById('dr-btn-confirm');
+            const orig = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loader border-t-white !w-4 !h-4"></span> Revirtiendo...';
+            try {
+                const r = await call('apiDeshacerUltimoDespacho', _DESHACER_RECIENTE_TRX);
+                if (r && r.success) {
+                    cerrarModalDeshacerReciente();
+                    showT('↩️ ' + (r.message || 'Despacho revertido.'));
+                    loadD();
+                } else {
+                    showT(r ? r.message : 'No se pudo deshacer el despacho.', true);
+                }
+            } catch (e) {
+                showT('Error de conexión al deshacer.', true);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = orig;
+            }
+        }
+
         async function loadD() {  
             try {  
                 const r = await call('obtenerDatosDashboard', App.user.id);  
@@ -1017,6 +1242,8 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
                     } else {
                         if (divHistorial) divHistorial.innerHTML = '<div class="p-4 text-center text-xs text-gray-400">Aún no tienes ventas registradas.</div>';
                     }
+
+                    renderUltimasVentasDashboard(r.ultimasVentas || []);
                 }
 
                 const p = await call('apiObtenerProgresoGlobal');
@@ -1131,9 +1358,20 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
                     d.onclick = function() {
                         App.cli = c; 
                         document.getElementById('b-res').innerHTML = '';
-                        document.getElementById('b-datos').innerHTML = c.nombre + ' <br><span class="text-xs text-blue-600">' + c.telefono + '</span>';
+                        const checkWa = normalizarYValidarWhatsApp(c.telefono);
+                        const telMostrar = checkWa.ok ? checkWa.formatted : c.telefono;
+                        document.getElementById('b-datos').innerHTML = c.nombre + ' <br><span class="text-xs text-blue-600">' + telMostrar + '</span>';
                         document.getElementById('b-sel').classList.remove('hidden'); 
                         document.getElementById('b-txt').value = '';
+                        const warnEl = document.getElementById('b-sel-wa-warn');
+                        if (warnEl) {
+                            if (!checkWa.ok) {
+                                warnEl.textContent = '⚠️ El WhatsApp guardado de este cliente tiene un error: ' + checkWa.msg + ' Usa modo Rápido para corregirlo.';
+                                warnEl.classList.remove('hidden');
+                            } else {
+                                warnEl.classList.add('hidden');
+                            }
+                        }
                     };
                     div.appendChild(d); 
                 }
@@ -1142,7 +1380,8 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
         
         function limpiarC() { 
             App.cli = null; 
-            document.getElementById('b-sel').classList.add('hidden'); 
+            document.getElementById('b-sel').classList.add('hidden');
+            document.getElementById('b-sel-wa-warn')?.classList.add('hidden');
         }
         
         async function guardarC() {
@@ -1151,13 +1390,9 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
             const b = document.getElementById('b-guardar');
             if(!n || !t) return showT('Nombre y WhatsApp obligatorios', true); 
             
-            let numW = t.replace(/\D/g, ''); 
-            if(numW.startsWith('0')) { return showT('Quita el 0 inicial. Usa el cód. país (Ej: 593...)', true); }
-            if(numW.startsWith('593')) {
-                if(numW.length !== 12) return showT('WhatsApp de Ecuador inválido.', true);
-            } else {
-                if(numW.length < 10 || numW.length > 15) return showT('WhatsApp internacional inválido.', true);
-            }
+            const waCheck = normalizarYValidarWhatsApp(t);
+            if (!waCheck.ok) return showT(waCheck.msg, true);
+            const numW = waCheck.clean;
 
             const o = b.innerHTML;
             b.innerHTML = '<span class="loader border-t-white"></span> Guardando...'; 
@@ -1167,7 +1402,7 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
                 if(r && r.success) { 
                     showT('¡Cliente guardado!'); 
                     document.getElementById('a-nom').value = ''; 
-                    document.getElementById('a-tel').value = ''; 
+                    document.getElementById('a-tel').value = ''; document.getElementById('a-tel-status')?.classList.add('hidden'); 
                     document.getElementById('a-cor').value = '';
                     setModo(2); 
                     App.cli = r.cliente;
@@ -1178,175 +1413,250 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
             } catch(e) { showT('Error de conexión', true); } finally { b.innerHTML = o; b.disabled = false; }
         }
 
-        async function vender() {
-    const f = document.getElementById('s-fecha').value;
-    const p = document.getElementById('s-paquete').value;
-    const multi = document.getElementById('s-multi').value;
-    if (!f || !p) return showT('Datos incompletos', true);
-
-    let idC = "", numW = "", nomW = "";
-    if (App.modo == 1) {
-        let rawTel = document.getElementById('r-tel').value;
-        numW = rawTel.replace(/\D/g, '');
-        nomW = document.getElementById('r-nom').value.trim();
-        if (!nomW || nomW.length < 2) return showT('El Nombre del cliente es obligatorio', true);
-    } else {
-        if (!App.cli) return showT('Busca a un cliente primero', true);
-        idC = App.cli.id;
-        numW = String(App.cli.telefono).replace(/\D/g, '');
-        nomW = App.cli.nombre;
-    }
-
-    if (numW.startsWith('0')) { return showT('Quita el 0 inicial.', true); }
-    if (numW.startsWith('593')) {
-        if (numW.length !== 12) return showT('WhatsApp Ecuador inválido.', true);
-    } else {
-        if (numW.length < 10 || numW.length > 15) return showT('WhatsApp inválido.', true);
-    }
-
-    const b = document.getElementById('b-vender');
-    const o = b.innerHTML;
-    b.innerHTML = '<span class="loader border-t-white"></span> Generando PDF...';
-    b.disabled = true;
-
-    let trxCreadaSinEntrega = null;
-    const revertirSiFalla = async (msgError) => {
-        if (trxCreadaSinEntrega) {
-            try { await call('apiAnularTransaccion', trxCreadaSinEntrega); } catch (_) {}
-            trxCreadaSinEntrega = null;
+        function limpiarFormularioVenta() {
+            const sFecha = document.getElementById('s-fecha');
+            const sPaq = document.getElementById('s-paquete');
+            if (sFecha) sFecha.value = '';
+            if (sPaq) sPaq.classList.add('hidden');
+            const divMulti = document.getElementById('div-multi-pack');
+            if (divMulti) divMulti.style.display = 'none';
+            const sMulti = document.getElementById('s-multi');
+            if (sMulti) sMulti.value = '1';
+            const rTel = document.getElementById('r-tel');
+            if (rTel) rTel.value = '';
+            const rNom = document.getElementById('r-nom');
+            if (rNom) rNom.value = '';
+            document.getElementById('r-tel-status')?.classList.add('hidden');
+            const sSuerte = document.getElementById('s-suerte');
+            if (sSuerte) sSuerte.value = '';
+            limpiarC();
         }
-        showT(msgError, true);
-        b.onclick = vender;
-        b.innerHTML = o;
-        b.style.background = '';
-        b.disabled = false;
-    };
 
-    try {
-        const r = await call('venderCarton', {
-            fechaBingo: f,
-            cantidad: p,
-            numPaquetes: multi,
-            clienteId: idC,
-            vendedorId: App.user.id,
-            pin: App.user.pin || document.getElementById('login-pass').value,
-            vendedorNombre: App.user.nombre,
-            clienteNombre: nomW,
-            clienteTelefono: numW,
-            numerosSuerte: document.getElementById('s-suerte') ? document.getElementById('s-suerte').value : '',
-            montoPersonalizado: ''
-        });
+        function abrirModalPostDespacho(info) {
+            _DESPACHO_PENDIENTE = info;
 
-        if (r && r.success) {
-            const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-            let fechaBingo = r.fecha;
-            let horaBingo = r.hora;
+            document.getElementById('pd-cliente').textContent = info.clienteNombre || 'Cliente';
+            document.getElementById('pd-telefono').textContent = formatearWhatsAppLegible(info.clienteTelefono);
+            document.getElementById('pd-sorteo').textContent = info.fechaBingoFull || `${info.fecha} ${info.hora || ''}`.trim();
+            document.getElementById('pd-cant').textContent = info.cant || 0;
+            document.getElementById('pd-cartones').textContent = info.cartonesIds || '-';
 
-            if (fechaBingo && fechaBingo.includes('/')) {
-                let partes = fechaBingo.split('/');
-                fechaBingo = partes[0] + ' de ' + meses[parseInt(partes[1]) - 1] + ' ' + partes[2];
+            const aWa = document.getElementById('pd-btn-wa');
+            if (aWa) aWa.href = info.waUrl;
+
+            const aPdf = document.getElementById('pd-btn-pdf');
+            if (aPdf) {
+                if (info.linkCarton) {
+                    aPdf.href = info.linkCarton;
+                    aPdf.classList.remove('hidden');
+                } else {
+                    aPdf.href = '#';
+                    aPdf.classList.add('hidden');
+                }
             }
 
-            if (r.usarDigitalA4) {
-                trxCreadaSinEntrega = r.trx;
-                if (!window.BingoDigitalA4) {
-                    return await revertirSiFalla('Error: no cargó digital-a4-studio.js. Recarga la página.');
-                }
-                b.innerHTML = '<span class="loader border-t-white"></span> Diseñando PDF A4...';
-                const pdfOut = await window.BingoDigitalA4.generarPdfDigitalA4(r.cartonesDigitalA4 || [], {
-                    comprador: nomW,
-                    fechaSorteo: f,
-                    streamUrl: r.linkQrVideo || '',
-                    fileName: `Cartones_${r.cant}_${numW}_${r.trx}.pdf`,
-                    returnResult: true
-                });
+            document.getElementById('pd-wa-status')?.classList.add('hidden');
+            document.getElementById('pd-undo-confirm')?.classList.add('hidden');
+            document.getElementById('pd-confirm-actions')?.classList.remove('hidden');
 
-                if (!pdfOut || !pdfOut.ok) {
-                    return await revertirSiFalla('No se encontró diseño Digital A4 guardado. Abre Admin - Digital A4 y pulsa Guardar.');
-                }
+            const m = document.getElementById('modal-post-despacho');
+            if (m) {
+                m.classList.remove('hidden');
+                m.style.display = 'flex';
+            }
+        }
 
-                if (pdfOut.deliveryMode === 'drive_link' || pdfOut.deliveryMode === 'ambos') {
-                    b.innerHTML = '<span class="loader border-t-white"></span> Subiendo PDF a Drive...';
-                    const up = await call('apiSubirPdfDigitalA4', {
-                        pdfBase64: pdfOut.pdfBase64,
-                        nombreArchivo: pdfOut.fileName,
-                        trx: r.trx
-                    });
-                    if (up && up.success && up.url) {
-                        r.linkCarton = up.url;
-                    } else {
-                        return await revertirSiFalla('Error subiendo PDF A4 a Drive: ' + (up && up.message ? up.message : 'Sin respuesta del servidor'));
-                    }
+        function cerrarModalPostDespacho() {
+            const m = document.getElementById('modal-post-despacho');
+            if (m) {
+                m.classList.add('hidden');
+                m.style.display = 'none';
+            }
+            _DESPACHO_PENDIENTE = null;
+        }
+
+        function marcarWhatsAppAbierto() {
+            if (_DESPACHO_PENDIENTE) _DESPACHO_PENDIENTE.waAbierto = true;
+            document.getElementById('pd-wa-status')?.classList.remove('hidden');
+        }
+
+        function copiarMensajeDespachoActual() {
+            if (!_DESPACHO_PENDIENTE) return;
+            copiarTextoPortapapeles_(_DESPACHO_PENDIENTE.textoMensaje, 'Mensaje y link del PDF copiados');
+        }
+
+        function confirmarDespachoEnviado() {
+            cerrarModalPostDespacho();
+            limpiarFormularioVenta();
+            showT('✅ Despacho confirmado correctamente');
+            loadD();
+        }
+
+        function mostrarConfirmacionDeshacerModal() {
+            document.getElementById('pd-confirm-actions')?.classList.add('hidden');
+            document.getElementById('pd-undo-confirm')?.classList.remove('hidden');
+        }
+
+        function cancelarConfirmacionDeshacerModal() {
+            document.getElementById('pd-undo-confirm')?.classList.add('hidden');
+            document.getElementById('pd-confirm-actions')?.classList.remove('hidden');
+        }
+
+        async function ejecutarDeshacerDespachoModal() {
+            if (!_DESPACHO_PENDIENTE || !_DESPACHO_PENDIENTE.trx) return;
+            const btn = document.getElementById('pd-btn-confirm-undo');
+            const orig = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loader border-t-white !w-4 !h-4"></span> Liberando...';
+
+            try {
+                const r = await call('apiDeshacerUltimoDespacho', _DESPACHO_PENDIENTE.trx);
+                if (r && r.success) {
+                    cerrarModalPostDespacho();
+                    showT('↩️ Venta revertida y cartones liberados. Puedes corregir y volver a generar.');
+                    loadD();
+                } else {
+                    showT(r ? r.message : 'No se pudo revertir la venta.', true);
                 }
-                trxCreadaSinEntrega = null;
+            } catch (e) {
+                showT('Error de conexión al intentar deshacer.', true);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = orig;
+            }
+        }
+
+        async function vender() {
+            if (_ventaEnProceso) return;
+            const f = document.getElementById('s-fecha').value;
+            const p = document.getElementById('s-paquete').value;
+            const multi = document.getElementById('s-multi').value;
+            if (!f || !p) return showT('Selecciona el sorteo y paquete primero.', true);
+
+            let idC = "", rawTel = "", nomW = "";
+            if (App.modo == 1) {
+                rawTel = document.getElementById('r-tel').value;
+                nomW = document.getElementById('r-nom').value.trim();
+                if (!nomW || nomW.length < 2) return showT('El Nombre del cliente es obligatorio.', true);
+            } else {
+                if (!App.cli) return showT('Busca y elige un cliente primero.', true);
+                idC = App.cli.id;
+                rawTel = String(App.cli.telefono || '');
+                nomW = App.cli.nombre;
             }
 
-            const detalleEntrega = r.linkCarton
-                ? (": " + r.linkCarton)
-                : ". Te adjunto el archivo PDF oficial aquí mismo.";
-            const textoMensaje = "Hola " + nomW + ", tus cartones de bingo oficial para el " + fechaBingo + " a las " + horaBingo + detalleEntrega + "\n\n📢 ¡Únete a nuestro Canal Oficial para ver los números en vivo!: https://whatsapp.com/channel/0029VbBxZcF8PgsGSjJNtA3G";
+            const waCheck = normalizarYValidarWhatsApp(rawTel);
+            if (!waCheck.ok) {
+                if (App.modo == 1) validarInputWhatsAppUI('r-tel', 'r-tel-status');
+                return showT(waCheck.msg, true);
+            }
+            const numW = waCheck.clean;
+            if (App.modo == 1) {
+                document.getElementById('r-tel').value = numW;
+                validarInputWhatsAppUI('r-tel', 'r-tel-status');
+            }
 
-            const waUrl = "https://wa.me/" + numW + "?text=" + encodeURIComponent(textoMensaje);
-            let timeLeft = 10;
-            b.disabled = false;
-            b.style.background = '#16a34a';
+            _ventaEnProceso = true;
+            const b = document.getElementById('b-vender');
+            const o = b.innerHTML;
+            b.innerHTML = '<span class="loader border-t-white"></span> Generando PDF...';
+            b.disabled = true;
 
-            const updateBtn = function() {
-                b.innerHTML = '<i class="fa-brands fa-whatsapp text-3xl animate-bounce"></i> Enviar Ahora (' + timeLeft + 's)';
-            };
-            updateBtn();
-
-            b.onclick = function() {
-                clearInterval(countdownInterval);
-                let a = document.createElement('a');
-                a.href = waUrl;
-                a.target = '_blank';
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-
-                document.getElementById('s-fecha').value = '';
-                document.getElementById('r-tel').value = '';
-                document.getElementById('r-nom').value = '';
-                document.getElementById('s-paquete').classList.add('hidden');
-                document.getElementById('div-multi-pack').style.display = 'none';
-                document.getElementById('s-multi').value = '1';
-                if (document.getElementById('s-suerte')) document.getElementById('s-suerte').value = '';
-                limpiarC();
-
-                b.onclick = vender;
+            let trxCreadaSinEntrega = null;
+            const revertirSiFalla = async (msgError) => {
+                if (trxCreadaSinEntrega) {
+                    try { await call('apiDeshacerUltimoDespacho', trxCreadaSinEntrega); } catch (_) {}
+                    trxCreadaSinEntrega = null;
+                }
+                showT(msgError, true);
                 b.innerHTML = o;
                 b.style.background = '';
-                setTimeout(function() { go('v-dash'); }, 1000);
+                b.disabled = false;
+                _ventaEnProceso = false;
             };
 
-            countdownInterval = setInterval(async function() {
-                timeLeft--;
-                if (timeLeft > 0) {
-                    updateBtn();
-                } else {
-                    clearInterval(countdownInterval);
-                    b.disabled = true;
-                    b.style.background = '#ef4444';
-                    b.innerHTML = '<span class="loader border-t-white"></span> Anulando venta...';
-                    await call('apiAnularTransaccion', r.trx);
-                    showT('Venta Anulada por inactividad.', true);
-                    b.onclick = vender;
+            try {
+                const r = await call('venderCarton', {
+                    fechaBingo: f,
+                    cantidad: p,
+                    numPaquetes: multi,
+                    clienteId: idC,
+                    vendedorId: App.user.id,
+                    pin: App.user.pin || document.getElementById('login-pass').value,
+                    vendedorNombre: App.user.nombre,
+                    clienteNombre: nomW,
+                    clienteTelefono: numW,
+                    numerosSuerte: document.getElementById('s-suerte') ? document.getElementById('s-suerte').value : '',
+                    montoPersonalizado: ''
+                });
+
+                if (r && r.success) {
+                    if (r.usarDigitalA4) {
+                        trxCreadaSinEntrega = r.trx;
+                        if (!window.BingoDigitalA4) {
+                            return await revertirSiFalla('Error: no cargó digital-a4-studio.js. Recarga la página.');
+                        }
+                        b.innerHTML = '<span class="loader border-t-white"></span> Diseñando PDF A4...';
+                        const pdfOut = await window.BingoDigitalA4.generarPdfDigitalA4(r.cartonesDigitalA4 || [], {
+                            comprador: nomW,
+                            fechaSorteo: f,
+                            streamUrl: r.linkQrVideo || '',
+                            fileName: `Cartones_${r.cant}_${numW}_${r.trx}.pdf`,
+                            returnResult: true
+                        });
+
+                        if (!pdfOut || !pdfOut.ok) {
+                            return await revertirSiFalla('No se encontró diseño Digital A4 guardado. Abre Admin - Digital A4 y pulsa Guardar.');
+                        }
+
+                        if (pdfOut.deliveryMode === 'drive_link' || pdfOut.deliveryMode === 'ambos') {
+                            b.innerHTML = '<span class="loader border-t-white"></span> Subiendo PDF a Drive...';
+                            const up = await call('apiSubirPdfDigitalA4', {
+                                pdfBase64: pdfOut.pdfBase64,
+                                nombreArchivo: pdfOut.fileName,
+                                trx: r.trx
+                            });
+                            if (up && up.success && up.url) {
+                                r.linkCarton = up.url;
+                            } else {
+                                return await revertirSiFalla('Error subiendo PDF A4 a Drive: ' + (up && up.message ? up.message : 'Sin respuesta del servidor'));
+                            }
+                        }
+                        trxCreadaSinEntrega = null;
+                    }
+
+                    const textoMensaje = construirMensajeWhatsAppVenta(nomW, r.fecha, r.hora, r.linkCarton || '');
+                    const waUrl = construirUrlWhatsAppDirecto(numW, textoMensaje);
+
                     b.innerHTML = o;
                     b.style.background = '';
                     b.disabled = false;
+                    _ventaEnProceso = false;
+
+                    abrirModalPostDespacho({
+                        trx: r.trx,
+                        clienteNombre: nomW,
+                        clienteTelefono: numW,
+                        fechaBingoFull: f,
+                        fecha: r.fecha,
+                        hora: r.hora,
+                        cant: r.cant,
+                        cartonesIds: r.cartonesIds,
+                        linkCarton: r.linkCarton || '',
+                        textoMensaje: textoMensaje,
+                        waUrl: waUrl,
+                        waAbierto: false
+                    });
+                } else {
+                    showT(r ? r.message : 'Error al vender', true);
+                    b.innerHTML = o;
+                    b.disabled = false;
+                    _ventaEnProceso = false;
                 }
-            }, 1000);
-        } else {
-            showT(r ? r.message : 'Error al vender', true);
-            b.innerHTML = o;
-            b.disabled = false;
+            } catch (e) {
+                await revertirSiFalla('Error al procesar la venta: ' + (e && e.message ? e.message : 'Conexión interrumpida'));
+            }
         }
-    } catch (e) {
-        await revertirSiFalla('Error al procesar la venta: ' + (e && e.message ? e.message : 'Conexión interrumpida'));
-    }
-}
-    
 
         function setModoAdmin(m) { 
             App.modoAdm = m;
