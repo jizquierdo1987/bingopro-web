@@ -15,9 +15,17 @@
     pedidoRechazandoId: null
   };
 
+  function getAppRef() {
+    try {
+      if (typeof App !== 'undefined' && App) return App;
+    } catch (_) {}
+    return window.App || null;
+  }
+
   function getTiendaPublicUrl() {
     const base = String((window.BINGO_CONFIG && window.BINGO_CONFIG.PUBLIC_DOMAIN_URL) || window.location.origin).replace(/\/$/, '');
-    const cod = (window.App && App.org && App.org.codigo) ? App.org.codigo : '';
+    const app = getAppRef();
+    const cod = (app && app.org && app.org.codigo) ? app.org.codigo : '';
     return `${base}/comprar.html?org=${encodeURIComponent(cod)}`;
   }
 
@@ -33,7 +41,8 @@
     const host = document.getElementById(containerId);
     if (!host) return;
 
-    if (!window.App || !App.org || !App.org.permisos || App.org.permisos.permiteTiendaOnline !== true) {
+    const app = getAppRef();
+    if (!app || !app.org || !app.org.permisos || app.org.permisos.permiteTiendaOnline !== true) {
       host.innerHTML = `
         <div class="bg-white p-6 rounded-3xl border border-amber-200 text-center space-y-2">
           <div class="text-3xl">🔒</div>
@@ -741,7 +750,8 @@
   function descargarQr() {
     const canvas = document.getElementById('to-qr-canvas');
     if (!canvas) return;
-    const cod = (window.App && App.org && App.org.codigo) ? App.org.codigo : 'BINGO';
+    const app = getAppRef();
+    const cod = (app && app.org && app.org.codigo) ? app.org.codigo : 'BINGO';
     const a = document.createElement('a');
     a.href = canvas.toDataURL('image/png');
     a.download = `QR_Tienda_Online_${cod}.png`;
@@ -751,7 +761,8 @@
   }
 
   async function refrescarBadgeSilencioso() {
-    if (!window.App || !App.org || !App.org.permisos || App.org.permisos.permiteTiendaOnline !== true) return;
+    const app = getAppRef();
+    if (!app || !app.org || !app.org.permisos || app.org.permisos.permiteTiendaOnline !== true) return;
     try {
       const r = await window.BingoApi.call('apiListarPedidosOnline');
       if (r && r.success) {
