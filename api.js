@@ -9,13 +9,16 @@
     "apiCargarConfigDigitalA4", "apiGuardarConfigDigitalA4", "apiCargarCalibracionImprenta",
     "apiListarDisenosVisuales", "apiCargarDisenoVisual", "apiListarOrganizacionesSaaS",
     "apiListarSolicitudesComercialesSaaS", "apiListarFuentesDrive", "apiObtenerFuenteBase64Drive",
-    "apiObtenerReportes", "apiCargarCartonesParaVerificar", "buscarCliente"
+    "apiObtenerReportes", "apiCargarCartonesParaVerificar", "buscarCliente",
+    "apiObtenerCatalogoTiendaPublica", "apiConsultarEstadoPedidoPublico",
+    "apiCargarConfigTiendaOnline", "apiListarPedidosOnline", "apiObtenerComprobanteBase64"
   ]);
 
   const SLOW_ACTIONS = new Set([
     "apiCrearSorteo", "apiGenerarJson75AppNexo", "apiGenerarJson90AppNexo",
     "apiCrearOrganizacionSaaS", "apiReservarYObtenerCartonesFisicos",
-    "apiSubirPdfDigitalA4", "apiGuardarConfigDigitalA4", "venderCarton"
+    "apiSubirPdfDigitalA4", "apiGuardarConfigDigitalA4", "venderCarton",
+    "apiCrearPedidoOnlinePublico", "apiAprobarPedidoOnline"
   ]);
 
   function getToken() {

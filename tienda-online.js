@@ -1,0 +1,791 @@
+(function () {
+  const StoreState = {
+    mounted: false,
+    config: {
+      activa: false,
+      titulo: 'Compra tus Cartones Oficiales',
+      subtitulo: 'Selecciona tu sorteo, realiza el pago y sube tu comprobante.',
+      whatsappSoporte: '',
+      instrucciones: 'Una vez verificado tu pago, recibirás tus cartones oficiales en PDF por WhatsApp.',
+      permitirSuerte: true,
+      cuentas: []
+    },
+    pedidos: [],
+    filtroEstado: 'PENDIENTE',
+    pedidoRechazandoId: null
+  };
+
+  function getTiendaPublicUrl() {
+    const base = String((window.BINGO_CONFIG && window.BINGO_CONFIG.PUBLIC_DOMAIN_URL) || window.location.origin).replace(/\/$/, '');
+    const cod = (window.App && App.org && App.org.codigo) ? App.org.codigo : '';
+    return `${base}/comprar.html?org=${encodeURIComponent(cod)}`;
+  }
+
+  function escHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function mount(containerId = 'adm-tienda') {
+    const host = document.getElementById(containerId);
+    if (!host) return;
+
+    if (!window.App || !App.org || !App.org.permisos || App.org.permisos.permiteTiendaOnline !== true) {
+      host.innerHTML = `
+        <div class="bg-white p-6 rounded-3xl border border-amber-200 text-center space-y-2">
+          <div class="text-3xl">🔒</div>
+          <h3 class="font-black text-gray-900">Módulo Tienda Online no incluido en tu plan</h3>
+          <p class="text-xs text-gray-500">Solicita al administrador de la plataforma activar <b>Tienda Online</b> en tu organización para vender 24/7 con comprobantes.</p>
+        </div>`;
+      return;
+    }
+
+    if (!StoreState.mounted || !document.getElementById('to-url-input')) {
+      host.innerHTML = renderShellHtml();
+      StoreState.mounted = true;
+    }
+
+    const urlInput = document.getElementById('to-url-input');
+    const openBtn = document.getElementById('to-btn-open-url');
+    const url = getTiendaPublicUrl();
+    if (urlInput) urlInput.value = url;
+    if (openBtn) openBtn.href = url;
+
+    cargarTodo();
+  }
+
+  function renderShellHtml() {
+    return `
+      <div class="space-y-4">
+        <!-- BARRA SUPERIOR: ENLACE PÚBLICO Y ESTADO -->
+        <div class="bg-white p-4 sm:p-5 rounded-3xl shadow-sm border border-gray-100 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-lg font-black text-gray-900 flex items-center gap-2">
+                <i class="fa-solid fa-store text-emerald-600"></i> Tienda de Venta Online (24/7)
+              </h3>
+              <p class="text-xs text-gray-500">Comparte tu enlace público para que los clientes paguen y suban su comprobante; tú verificas y despachas en 1 clic.</p>
+            </div>
+            <label class="flex items-center gap-2.5 bg-emerald-50 border border-emerald-200 px-3.5 py-2 rounded-2xl cursor-pointer">
+              <input type="checkbox" id="to-cfg-activa" onchange="window.BingoTiendaOnline.guardarConfig(true)">
+              <span id="to-cfg-activa-lbl" class="text-xs font-black text-emerald-900">Tienda Pausada</span>
+            </label>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 p-2 rounded-2xl">
+            <input type="text" id="to-url-input" readonly class="!mb-0 !h-10 flex-1 min-w-[200px] text-xs font-mono font-bold bg-white border-slate-200">
+            <button type="button" onclick="window.BingoTiendaOnline.copiarLink()" class="px-3.5 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition">
+              <i class="fa-regular fa-copy"></i> Copiar Link
+            </button>
+            <a id="to-btn-open-url" href="#" target="_blank" rel="noopener noreferrer" class="px-3.5 h-10 rounded-xl bg-slate-800 hover:bg-black text-white font-bold text-xs flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-arrow-up-right-from-square"></i> Abrir
+            </a>
+            <button type="button" onclick="window.BingoTiendaOnline.abrirModalQr()" class="px-3 h-10 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-black text-xs flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-qrcode"></i> QR
+            </button>
+          </div>
+        </div>
+
+        <!-- 2 COLUMNAS EN ESCRITORIO: IZQUIERDA PEDIDOS | DERECHA CUENTAS Y CONFIG -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+          <!-- BANDEJA DE PEDIDOS ONLINE -->
+          <div class="lg:col-span-7 bg-white p-4 sm:p-5 rounded-3xl shadow-sm border border-gray-100 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+              <div class="flex items-center gap-2">
+                <h4 class="font-black text-sm text-gray-900 uppercase tracking-wide">
+                  <i class="fa-solid fa-inbox text-amber-500 mr-1"></i> Bandeja de Pedidos Online
+                </h4>
+                <span id="to-badge-pendientes-inner" class="px-2 py-0.5 rounded-full text-[11px] font-black bg-amber-100 text-amber-800">0 pendientes</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <select id="to-filtro-estado" onchange="window.BingoTiendaOnline.cambiarFiltro(this.value)" class="!mb-0 !h-9 !w-auto px-2.5 text-xs font-bold bg-slate-50 border-slate-200">
+                  <option value="PENDIENTE">Pendientes</option>
+                  <option value="APROBADO">Aprobados</option>
+                  <option value="RECHAZADO">Rechazados</option>
+                  <option value="TODOS">Todos</option>
+                </select>
+                <button type="button" onclick="window.BingoTiendaOnline.cargarPedidos()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center text-xs transition" title="Actualizar pedidos">
+                  <i class="fa-solid fa-rotate-right"></i>
+                </button>
+              </div>
+            </div>
+
+            <div id="to-lista-pedidos" class="space-y-3 max-h-[640px] overflow-y-auto pr-1">
+              <div class="p-6 text-center text-xs text-gray-400">Cargando pedidos online...</div>
+            </div>
+          </div>
+
+          <!-- CONFIGURACIÓN DE CUENTAS DE COBRO Y TEXTOS -->
+          <div class="lg:col-span-5 bg-white p-4 sm:p-5 rounded-3xl shadow-sm border border-gray-100 space-y-4">
+            <div class="flex items-center justify-between border-b pb-2.5">
+              <h4 class="font-black text-sm text-gray-900 uppercase tracking-wide">
+                <i class="fa-solid fa-building-columns text-emerald-600 mr-1"></i> Cuentas de Cobro y Textos
+              </h4>
+              <button type="button" id="to-btn-save-cfg" onclick="window.BingoTiendaOnline.guardarConfig(false)" class="px-3.5 h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-sm transition">
+                💾 Guardar
+              </button>
+            </div>
+
+            <!-- Cuentas configuradas -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-black uppercase text-gray-600">Cuentas Bancarias / PayPal</span>
+                <button type="button" onclick="window.BingoTiendaOnline.toggleFormNuevaCuenta()" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] border border-indigo-200">
+                  + Agregar Cuenta
+                </button>
+              </div>
+
+              <!-- Formulario inline para agregar cuenta -->
+              <div id="to-form-cuenta" class="hidden p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+                <div class="grid grid-cols-2 gap-2">
+                  <select id="to-nc-tipo" class="!mb-0 !h-9 text-xs font-bold bg-white">
+                    <option value="Banco Local">🏦 Banco Local</option>
+                    <option value="Billetera Digital">📱 DeUna / PeiGo / Billetera</option>
+                    <option value="PayPal">💳 PayPal</option>
+                    <option value="Otro">💵 Otro método</option>
+                  </select>
+                  <input type="text" id="to-nc-entidad" placeholder="Entidad (Ej: Banco Pichincha)" class="!mb-0 !h-9 text-xs font-bold bg-white">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <input type="text" id="to-nc-tipocuenta" placeholder="Tipo (Ahorros / Corriente)" class="!mb-0 !h-9 text-xs bg-white">
+                  <input type="text" id="to-nc-numero" placeholder="N.° Cuenta o Celular" class="!mb-0 !h-9 text-xs font-mono font-bold bg-white">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <input type="text" id="to-nc-titular" placeholder="Nombre del Titular" class="!mb-0 !h-9 text-xs bg-white">
+                  <input type="text" id="to-nc-id" placeholder="Cédula / RUC (Opcional)" class="!mb-0 !h-9 text-xs font-mono bg-white">
+                </div>
+                <input type="url" id="to-nc-link" placeholder="Link de pago opcional (Ej: https://paypal.me/...)" class="!mb-0 !h-9 text-xs bg-white">
+                <input type="text" id="to-nc-nota" placeholder="Nota corta opcional (Ej: Enviar captura legible)" class="!mb-0 !h-9 text-xs bg-white">
+                <div class="flex gap-2 pt-1">
+                  <button type="button" onclick="window.BingoTiendaOnline.toggleFormNuevaCuenta(false)" class="flex-1 h-9 rounded-xl bg-white border border-gray-300 text-gray-700 font-bold text-xs">Cancelar</button>
+                  <button type="button" onclick="window.BingoTiendaOnline.agregarCuentaLista()" class="flex-1 h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs">Agregar a lista</button>
+                </div>
+              </div>
+
+              <div id="to-lista-cuentas" class="space-y-2"></div>
+            </div>
+
+            <!-- Datos generales de la página -->
+            <div class="pt-3 border-t border-gray-100 space-y-2.5">
+              <div>
+                <label class="block text-[10px] font-bold text-gray-500 mb-1">WhatsApp de Soporte / Confirmación (con cód. país)</label>
+                <input type="tel" id="to-cfg-wa" placeholder="Ej: 593984885933" class="!mb-0 !h-10 text-xs font-bold">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-gray-500 mb-1">Título en la página de compra</label>
+                <input type="text" id="to-cfg-titulo" placeholder="Compra tus Cartones Oficiales" class="!mb-0 !h-10 text-xs font-bold">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-gray-500 mb-1">Subtítulo</label>
+                <input type="text" id="to-cfg-subtitulo" placeholder="Selecciona tu sorteo, paga y sube tu comprobante." class="!mb-0 !h-10 text-xs">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-gray-500 mb-1">Instrucciones finales</label>
+                <textarea id="to-cfg-instrucciones" rows="2" class="!mb-0 text-xs"></textarea>
+              </div>
+              <label class="flex items-center justify-between bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-xs font-bold text-gray-700 cursor-pointer">
+                <span>🍀 Permitir elegir N° de la Suerte</span>
+                <input type="checkbox" id="to-cfg-suerte" checked>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL VISOR DE COMPROBANTE -->
+      <div id="to-modal-comp" class="fixed inset-0 z-[95] hidden bg-slate-950/85 backdrop-blur-sm items-center justify-center p-4" onclick="if(event.target===this) window.BingoTiendaOnline.cerrarModalComprobante()">
+        <div class="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+          <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+            <div>
+              <h4 id="to-mc-titulo" class="font-black text-sm">Comprobante de Pago</h4>
+              <p id="to-mc-sub" class="text-[11px] text-slate-300">--</p>
+            </div>
+            <button type="button" onclick="window.BingoTiendaOnline.cerrarModalComprobante()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold">✕</button>
+          </div>
+          <div id="to-mc-body" class="p-4 overflow-y-auto flex-1 flex items-center justify-center bg-slate-100 min-h-[260px]">
+            <span class="text-xs text-gray-500">Cargando comprobante...</span>
+          </div>
+          <div class="px-5 py-3 bg-gray-50 border-t flex items-center justify-between gap-2">
+            <a id="to-mc-drive-link" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-blue-600 hover:underline">
+              <i class="fa-solid fa-up-right-from-square mr-1"></i> Abrir en Drive
+            </a>
+            <button type="button" onclick="window.BingoTiendaOnline.cerrarModalComprobante()" class="px-4 h-9 rounded-xl bg-slate-900 text-white font-bold text-xs">Cerrar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL RECHAZAR PEDIDO -->
+      <div id="to-modal-rechazar" class="fixed inset-0 z-[95] hidden bg-slate-950/75 backdrop-blur-sm items-center justify-center p-4" onclick="if(event.target===this) window.BingoTiendaOnline.cerrarModalRechazar()">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-3">
+          <h4 class="font-black text-base text-gray-900">❌ Rechazar Pedido <span id="to-mr-id" class="text-red-600 font-mono">--</span></h4>
+          <p class="text-xs text-gray-500">Elige un motivo rápido o escribe uno personalizado:</p>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="document.getElementById('to-mr-motivo').value='Comprobante ilegible o borroso'" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">Ilegible</button>
+            <button type="button" onclick="document.getElementById('to-mr-motivo').value='Monto incompleto respecto al total'" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">Monto incompleto</button>
+            <button type="button" onclick="document.getElementById('to-mr-motivo').value='Transferencia aún no refleja en cuenta'" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">No refleja en banco</button>
+            <button type="button" onclick="document.getElementById('to-mr-motivo').value='Comprobante duplicado'" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">Duplicado</button>
+          </div>
+          <input type="text" id="to-mr-motivo" placeholder="Escribe el motivo del rechazo..." class="!mb-0 !h-10 text-xs font-bold">
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button type="button" onclick="window.BingoTiendaOnline.cerrarModalRechazar()" class="h-10 rounded-xl bg-gray-200 text-gray-800 font-bold text-xs">Cancelar</button>
+            <button type="button" id="to-mr-btn-ok" onclick="window.BingoTiendaOnline.confirmarRechazo()" class="h-10 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs">Confirmar Rechazo</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL QR DE TIENDA -->
+      <div id="to-modal-qr" class="fixed inset-0 z-[95] hidden bg-slate-950/75 backdrop-blur-sm items-center justify-center p-4" onclick="if(event.target===this) window.BingoTiendaOnline.cerrarModalQr()">
+        <div class="bg-white rounded-3xl max-w-xs w-full p-6 text-center shadow-2xl space-y-3">
+          <h4 class="font-black text-base text-gray-900">📱 QR de tu Tienda Online</h4>
+          <p class="text-[11px] text-gray-500">Compártelo en redes sociales o ponlo en pantalla durante tu transmisión.</p>
+          <div class="flex justify-center py-2">
+            <canvas id="to-qr-canvas" class="border-4 border-slate-100 rounded-2xl shadow-sm bg-white"></canvas>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="window.BingoTiendaOnline.descargarQr()" class="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs">Descargar PNG</button>
+            <button type="button" onclick="window.BingoTiendaOnline.cerrarModalQr()" class="px-4 h-10 rounded-xl bg-gray-200 text-gray-800 font-bold text-xs">Cerrar</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  async function cargarTodo() {
+    await Promise.all([cargarConfig(), cargarPedidos()]);
+  }
+
+  async function cargarConfig() {
+    try {
+      const r = await window.BingoApi.call('apiCargarConfigTiendaOnline');
+      if (r && r.success && r.config) {
+        StoreState.config = Object.assign({}, StoreState.config, r.config);
+        if (!Array.isArray(StoreState.config.cuentas)) StoreState.config.cuentas = [];
+        syncConfigInputs();
+      }
+    } catch (e) {}
+  }
+
+  function syncConfigInputs() {
+    const c = StoreState.config;
+    const chkAct = document.getElementById('to-cfg-activa');
+    const lblAct = document.getElementById('to-cfg-activa-lbl');
+    if (chkAct) chkAct.checked = Boolean(c.activa);
+    if (lblAct) lblAct.textContent = c.activa ? '🟢 Tienda Activa' : '⏸️ Tienda Pausada';
+
+    if (document.getElementById('to-cfg-wa')) document.getElementById('to-cfg-wa').value = c.whatsappSoporte || '';
+    if (document.getElementById('to-cfg-titulo')) document.getElementById('to-cfg-titulo').value = c.titulo || '';
+    if (document.getElementById('to-cfg-subtitulo')) document.getElementById('to-cfg-subtitulo').value = c.subtitulo || '';
+    if (document.getElementById('to-cfg-instrucciones')) document.getElementById('to-cfg-instrucciones').value = c.instrucciones || '';
+    if (document.getElementById('to-cfg-suerte')) document.getElementById('to-cfg-suerte').checked = c.permitirSuerte !== false;
+    renderListaCuentas();
+  }
+
+  function renderListaCuentas() {
+    const cont = document.getElementById('to-lista-cuentas');
+    if (!cont) return;
+    const cuentas = StoreState.config.cuentas || [];
+    if (cuentas.length === 0) {
+      cont.innerHTML = '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-800 text-center">Aún no has agregado cuentas bancarias ni PayPal.</div>';
+      return;
+    }
+    cont.innerHTML = cuentas.map((c, idx) => `
+      <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-2">
+        <div class="text-xs min-w-0">
+          <div class="font-black text-gray-900">${escHtml(c.entidad)} <span class="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">${escHtml(c.tipo)}</span></div>
+          <div class="text-[11px] text-gray-600 mt-0.5">
+            ${c.tipoCuenta ? escHtml(c.tipoCuenta) + ' · ' : ''}${c.numero ? `<b class="font-mono">${escHtml(c.numero)}</b>` : ''}
+          </div>
+          ${c.titular ? `<div class="text-[11px] text-gray-500">Titular: ${escHtml(c.titular)}${c.identificacion ? ' · ID: ' + escHtml(c.identificacion) : ''}</div>` : ''}
+          ${c.link ? `<div class="text-[10px] text-blue-600 truncate">${escHtml(c.link)}</div>` : ''}
+        </div>
+        <button type="button" onclick="window.BingoTiendaOnline.eliminarCuenta(${idx})" class="w-8 h-8 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs shrink-0"><i class="fa-solid fa-trash-can"></i></button>
+      </div>
+    `).join('');
+  }
+
+  function toggleFormNuevaCuenta(forceState) {
+    const box = document.getElementById('to-form-cuenta');
+    if (!box) return;
+    if (typeof forceState === 'boolean') box.classList.toggle('hidden', !forceState);
+    else box.classList.toggle('hidden');
+  }
+
+  function agregarCuentaLista() {
+    const entidad = (document.getElementById('to-nc-entidad')?.value || '').trim();
+    const numero = (document.getElementById('to-nc-numero')?.value || '').trim();
+    const link = (document.getElementById('to-nc-link')?.value || '').trim();
+    if (!entidad) return window.showT('Escribe el nombre del banco o plataforma (Ej: Banco Pichincha o PayPal).', true);
+    if (!numero && !link) return window.showT('Ingresa el número de cuenta o el enlace de pago.', true);
+
+    StoreState.config.cuentas.push({
+      id: 'cta_' + Date.now(),
+      tipo: document.getElementById('to-nc-tipo').value,
+      entidad: entidad,
+      tipoCuenta: (document.getElementById('to-nc-tipocuenta')?.value || '').trim(),
+      numero: numero,
+      titular: (document.getElementById('to-nc-titular')?.value || '').trim(),
+      identificacion: (document.getElementById('to-nc-id')?.value || '').trim(),
+      link: link,
+      nota: (document.getElementById('to-nc-nota')?.value || '').trim()
+    });
+
+    ['to-nc-entidad', 'to-nc-tipocuenta', 'to-nc-numero', 'to-nc-titular', 'to-nc-id', 'to-nc-link', 'to-nc-nota'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    toggleFormNuevaCuenta(false);
+    renderListaCuentas();
+    guardarConfig(false);
+  }
+
+  function eliminarCuenta(idx) {
+    StoreState.config.cuentas.splice(idx, 1);
+    renderListaCuentas();
+    guardarConfig(false);
+  }
+
+  async function guardarConfig(esToggleRapido = false) {
+    StoreState.config.activa = Boolean(document.getElementById('to-cfg-activa')?.checked);
+    StoreState.config.whatsappSoporte = (document.getElementById('to-cfg-wa')?.value || '').replace(/\D/g, '');
+    StoreState.config.titulo = (document.getElementById('to-cfg-titulo')?.value || '').trim() || 'Compra tus Cartones Oficiales';
+    StoreState.config.subtitulo = (document.getElementById('to-cfg-subtitulo')?.value || '').trim();
+    StoreState.config.instrucciones = (document.getElementById('to-cfg-instrucciones')?.value || '').trim();
+    StoreState.config.permitirSuerte = document.getElementById('to-cfg-suerte')?.checked !== false;
+
+    if (StoreState.config.activa && StoreState.config.cuentas.length === 0) {
+      window.showT('Agrega al menos una cuenta bancaria o PayPal antes de activar tu tienda.', true);
+      StoreState.config.activa = false;
+      syncConfigInputs();
+      return;
+    }
+
+    const btn = document.getElementById('to-btn-save-cfg');
+    const orig = btn ? btn.innerHTML : '';
+    if (btn && !esToggleRapido) { btn.disabled = true; btn.textContent = 'Guardando...'; }
+
+    try {
+      const r = await window.BingoApi.call('apiGuardarConfigTiendaOnline', { config: StoreState.config });
+      if (r && r.success) {
+        StoreState.config = r.config || StoreState.config;
+        syncConfigInputs();
+        window.showT(StoreState.config.activa ? '✅ Tienda Online guardada y ACTIVA' : '✅ Configuración guardada (Tienda Pausada)');
+      } else {
+        window.showT(r ? r.message : 'Error guardando tienda', true);
+      }
+    } catch (e) {
+      window.showT('Error de conexión al guardar tienda', true);
+    } finally {
+      if (btn && !esToggleRapido) { btn.disabled = false; btn.innerHTML = orig; }
+    }
+  }
+
+  async function cargarPedidos() {
+    const cont = document.getElementById('to-lista-pedidos');
+    if (cont && StoreState.pedidos.length === 0) {
+      cont.innerHTML = '<div class="p-6 text-center text-xs text-gray-400"><span class="loader border-t-blue-600 mr-2"></span>Consultando pedidos...</div>';
+    }
+    try {
+      const r = await window.BingoApi.call('apiListarPedidosOnline');
+      if (r && r.success) {
+        StoreState.pedidos = r.data || [];
+        actualizarBadgesPendientes(r.pendientes || 0);
+        renderPedidos();
+      } else if (cont) {
+        cont.innerHTML = `<div class="p-4 text-center text-xs text-red-500">${escHtml(r ? r.message : 'Error cargando pedidos')}</div>`;
+      }
+    } catch (e) {
+      if (cont) cont.innerHTML = '<div class="p-4 text-center text-xs text-red-500">Error de conexión leyendo pedidos.</div>';
+    }
+  }
+
+  function actualizarBadgesPendientes(count) {
+    const tabBadge = document.getElementById('badge-pedidos-tienda');
+    const innerBadge = document.getElementById('to-badge-pendientes-inner');
+    if (tabBadge) {
+      tabBadge.textContent = count;
+      tabBadge.classList.toggle('hidden', count <= 0);
+    }
+    if (innerBadge) {
+      innerBadge.textContent = `${count} pendiente${count === 1 ? '' : 's'}`;
+    }
+  }
+
+  function cambiarFiltro(val) {
+    StoreState.filtroEstado = val || 'PENDIENTE';
+    renderPedidos();
+  }
+
+  function renderPedidos() {
+    const cont = document.getElementById('to-lista-pedidos');
+    if (!cont) return;
+    const f = StoreState.filtroEstado;
+    const lista = StoreState.pedidos.filter(p => f === 'TODOS' || p.estado === f);
+
+    if (lista.length === 0) {
+      cont.innerHTML = `<div class="p-8 text-center text-xs text-gray-400">No hay pedidos en estado <b>${escHtml(f)}</b>.</div>`;
+      return;
+    }
+
+    const mon = typeof window.getMonedaActiva === 'function' ? window.getMonedaActiva() : '$';
+    cont.innerHTML = lista.map(p => {
+      const badgeEst = p.estado === 'APROBADO'
+        ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-100 text-emerald-800">APROBADO</span>'
+        : (p.estado === 'RECHAZADO'
+          ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-red-100 text-red-800">RECHAZADO</span>'
+          : '<span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-amber-100 text-amber-800">⏳ PENDIENTE</span>');
+
+      const badgeOrigen = p.origen === 'BOT_WA'
+        ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-purple-100 text-purple-800">🤖 BOT</span>'
+        : '<span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-sky-100 text-sky-800">🌐 WEB</span>';
+
+      const telFmt = typeof window.formatearWhatsAppLegible === 'function'
+        ? window.formatearWhatsAppLegible(p.clienteTelefono)
+        : ('+' + p.clienteTelefono);
+
+      let accionesHtml = '';
+      if (p.estado === 'PENDIENTE') {
+        accionesHtml = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+            <button type="button" id="btn-aprob-${escHtml(p.pedidoId)}" onclick="window.BingoTiendaOnline.aprobarPedido('${escHtml(p.pedidoId)}')" class="h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm transition">
+              <i class="fa-solid fa-circle-check"></i> Aprobar y Despachar
+            </button>
+            <button type="button" onclick="window.BingoTiendaOnline.abrirModalRechazar('${escHtml(p.pedidoId)}')" class="h-10 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+              <i class="fa-solid fa-xmark"></i> Rechazar
+            </button>
+          </div>`;
+      } else if (p.estado === 'APROBADO') {
+        const msg = typeof window.construirMensajeWhatsAppVenta === 'function'
+          ? window.construirMensajeWhatsAppVenta(p.clienteNombre, p.fechaSolo, p.horaSolo, p.urlPdf)
+          : `Hola ${p.clienteNombre}, tus cartones: ${p.urlPdf}`;
+        const waUrl = typeof window.construirUrlWhatsAppDirecto === 'function'
+          ? window.construirUrlWhatsAppDirecto(p.clienteTelefono, msg)
+          : `https://api.whatsapp.com/send?phone=${p.clienteTelefono}&text=${encodeURIComponent(msg)}`;
+        accionesHtml = `
+          <div class="pt-2 space-y-1.5">
+            <div class="text-[11px] font-mono font-black text-blue-700 bg-blue-50 border border-blue-200 rounded-xl px-2.5 py-1.5 break-words">
+              🎫 Cartones: ${escHtml(p.cartonesIds || '-')}
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[11px] flex items-center gap-1 shadow-sm">
+                <i class="fa-brands fa-whatsapp"></i> Reenviar WhatsApp
+              </a>
+              <button type="button" onclick="window.BingoTiendaOnline.copiarMensajePedido('${escHtml(p.pedidoId)}')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] flex items-center gap-1">
+                <i class="fa-regular fa-copy"></i> Copiar
+              </button>
+              ${p.urlPdf ? `<a href="${escHtml(p.urlPdf)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold text-[11px] flex items-center gap-1"><i class="fa-solid fa-file-pdf"></i> PDF</a>` : ''}
+            </div>
+          </div>`;
+      } else if (p.estado === 'RECHAZADO' && p.motivoRechazo) {
+        accionesHtml = `<div class="mt-2 text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl px-2.5 py-1.5">Motivo: ${escHtml(p.motivoRechazo)}</div>`;
+      }
+
+      return `
+        <div class="p-3.5 rounded-2xl border ${p.estado === 'PENDIENTE' ? 'border-amber-300 bg-amber-50/30' : 'border-slate-200 bg-slate-50/70'} space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-mono font-black text-xs text-slate-900">${escHtml(p.pedidoId)}</span>
+                ${badgeEst}
+                ${badgeOrigen}
+              </div>
+              <div class="font-black text-sm text-gray-900 mt-1 truncate">${escHtml(p.clienteNombre)}</div>
+              <div class="text-[11px] text-gray-500 font-semibold">${escHtml(telFmt)} · ${escHtml(p.fechaPedido)}</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="font-black text-base text-emerald-700">${mon}${Number(p.montoEsperado || 0).toFixed(2)}</div>
+              <div class="text-[10px] font-bold text-gray-500">${p.totalCartones} cart. (${p.numPaquetes}×${p.cantidad})</div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-2.5 text-[11px] space-y-1">
+            <div class="flex justify-between gap-2"><span class="text-gray-500 font-semibold">Sorteo:</span><span class="font-bold text-gray-800">${escHtml(p.fechaBingo)}</span></div>
+            <div class="flex justify-between gap-2"><span class="text-gray-500 font-semibold">Pago:</span><span class="font-bold text-gray-800">${escHtml(p.metodoPago)}${p.referenciaPago ? ' · Ref: ' + escHtml(p.referenciaPago) : ''}</span></div>
+            ${p.numerosSuerte ? `<div class="flex justify-between gap-2"><span class="text-amber-700 font-bold">🍀 Suerte:</span><span class="font-black text-amber-800">${escHtml(p.numerosSuerte)}</span></div>` : ''}
+            ${(p.fileIdComprobante || p.urlComprobante) ? `
+              <div class="pt-1.5">
+                <button type="button" onclick="window.BingoTiendaOnline.verComprobante('${escHtml(p.pedidoId)}')" class="w-full h-8 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-black text-[11px] flex items-center justify-center gap-1.5 transition">
+                  <i class="fa-solid fa-receipt"></i> Ver Foto del Comprobante
+                </button>
+              </div>` : ''}
+          </div>
+
+          ${accionesHtml}
+        </div>`;
+    }).join('');
+  }
+
+  async function verComprobante(pedidoId) {
+    const p = StoreState.pedidos.find(x => x.pedidoId === pedidoId);
+    if (!p) return;
+    const m = document.getElementById('to-modal-comp');
+    const body = document.getElementById('to-mc-body');
+    const mon = typeof window.getMonedaActiva === 'function' ? window.getMonedaActiva() : '$';
+
+    document.getElementById('to-mc-titulo').textContent = `Comprobante · ${p.pedidoId}`;
+    document.getElementById('to-mc-sub').textContent = `${p.clienteNombre} · ${mon}${Number(p.montoEsperado).toFixed(2)} · ${p.metodoPago}${p.referenciaPago ? ' (Ref: ' + p.referenciaPago + ')' : ''}`;
+    const driveA = document.getElementById('to-mc-drive-link');
+    if (driveA) {
+      driveA.href = p.urlComprobante || '#';
+      driveA.classList.toggle('hidden', !p.urlComprobante);
+    }
+
+    body.innerHTML = '<div class="py-10 text-center text-xs font-bold text-gray-500"><span class="loader border-t-blue-600 mr-2"></span>Cargando imagen...</div>';
+    m.classList.remove('hidden');
+    m.style.display = 'flex';
+
+    try {
+      if (p.fileIdComprobante) {
+        const r = await window.BingoApi.call('apiObtenerComprobanteBase64', p.fileIdComprobante);
+        if (r && r.success && r.dataUrl) {
+          body.innerHTML = `<img src="${r.dataUrl}" alt="Comprobante" class="max-w-full max-h-[68vh] object-contain rounded-xl shadow border border-slate-200 bg-white">`;
+          return;
+        }
+      }
+      body.innerHTML = `<div class="text-center space-y-2 p-4"><p class="text-xs text-gray-600 font-bold">No se pudo previsualizar aquí.</p><a href="${escHtml(p.urlComprobante)}" target="_blank" class="inline-block px-4 py-2 rounded-xl bg-blue-600 text-white font-bold text-xs">Abrir comprobante en Drive</a></div>`;
+    } catch (e) {
+      body.innerHTML = '<p class="text-xs text-red-500 font-bold">Error cargando imagen del comprobante.</p>';
+    }
+  }
+
+  function cerrarModalComprobante() {
+    const m = document.getElementById('to-modal-comp');
+    if (m) { m.classList.add('hidden'); m.style.display = 'none'; }
+  }
+
+  async function aprobarPedido(pedidoId) {
+    const p = StoreState.pedidos.find(x => x.pedidoId === pedidoId);
+    if (!p) return;
+    const btn = document.getElementById('btn-aprob-' + pedidoId);
+    const orig = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="loader border-t-white !w-4 !h-4"></span> Despachando...';
+    }
+
+    let trxRevertir = '';
+    try {
+      const res = await window.BingoApi.call('apiAprobarPedidoOnline', { pedidoId: pedidoId });
+      if (!res || !res.success || !res.venta) {
+        window.showT(res ? res.message : 'No se pudo aprobar el pedido.', true);
+        if (btn) { btn.disabled = false; btn.innerHTML = orig; }
+        return;
+      }
+
+      const v = res.venta;
+      if (v.usarDigitalA4) {
+        trxRevertir = v.trx;
+        if (!window.BingoDigitalA4) {
+          throw new Error('No cargó digital-a4-studio.js. Recarga la página.');
+        }
+        if (btn) btn.innerHTML = '<span class="loader border-t-white !w-4 !h-4"></span> Generando PDF A4...';
+        const pdfOut = await window.BingoDigitalA4.generarPdfDigitalA4(v.cartonesDigitalA4 || [], {
+          comprador: res.clienteNombre,
+          fechaSorteo: res.fechaBingo,
+          streamUrl: v.linkQrVideo || '',
+          fileName: `Cartones_${v.cant}_${res.clienteTelefono}_${v.trx}.pdf`,
+          returnResult: true
+        });
+        if (!pdfOut || !pdfOut.ok) {
+          throw new Error('No hay diseño Digital A4 guardado. Abre Admin > Digital A4 y pulsa Guardar.');
+        }
+        if (pdfOut.deliveryMode === 'drive_link' || pdfOut.deliveryMode === 'ambos') {
+          if (btn) btn.innerHTML = '<span class="loader border-t-white !w-4 !h-4"></span> Subiendo PDF...';
+          const up = await window.BingoApi.call('apiSubirPdfDigitalA4', {
+            pdfBase64: pdfOut.pdfBase64,
+            nombreArchivo: pdfOut.fileName,
+            trx: v.trx
+          });
+          if (!up || !up.success || !up.url) {
+            throw new Error(up && up.message ? up.message : 'Error subiendo PDF A4 a Drive.');
+          }
+          v.linkCarton = up.url;
+          await window.BingoApi.call('apiActualizarPdfPedidoOnline', { pedidoId: pedidoId, urlPdf: up.url });
+        }
+        trxRevertir = '';
+      }
+
+      const textoMensaje = typeof window.construirMensajeWhatsAppVenta === 'function'
+        ? window.construirMensajeWhatsAppVenta(res.clienteNombre, v.fecha, v.hora, v.linkCarton || '')
+        : `Hola ${res.clienteNombre}, tus cartones: ${v.linkCarton || ''}`;
+      const waUrl = typeof window.construirUrlWhatsAppDirecto === 'function'
+        ? window.construirUrlWhatsAppDirecto(res.clienteTelefono, textoMensaje)
+        : `https://api.whatsapp.com/send?phone=${res.clienteTelefono}&text=${encodeURIComponent(textoMensaje)}`;
+
+      await cargarPedidos();
+      if (typeof window.abrirModalPostDespacho === 'function') {
+        window.abrirModalPostDespacho({
+          trx: v.trx,
+          clienteNombre: res.clienteNombre,
+          clienteTelefono: res.clienteTelefono,
+          fechaBingoFull: res.fechaBingo,
+          fecha: v.fecha,
+          hora: v.hora,
+          cant: v.cant,
+          cartonesIds: v.cartonesIds,
+          linkCarton: v.linkCarton || '',
+          textoMensaje: textoMensaje,
+          waUrl: waUrl,
+          waAbierto: false
+        });
+      } else {
+        window.showT(`✅ Pedido ${pedidoId} aprobado y despachado.`);
+      }
+    } catch (err) {
+      if (trxRevertir) {
+        try {
+          await window.BingoApi.call('apiRevertirAprobacionPedidoOnline', { pedidoId: pedidoId, trx: trxRevertir });
+        } catch (_) {}
+      }
+      window.showT('Error aprobando pedido: ' + (err && err.message ? err.message : err), true);
+      if (btn) { btn.disabled = false; btn.innerHTML = orig; }
+      cargarPedidos();
+    }
+  }
+
+  function abrirModalRechazar(pedidoId) {
+    StoreState.pedidoRechazandoId = pedidoId;
+    document.getElementById('to-mr-id').textContent = pedidoId;
+    document.getElementById('to-mr-motivo').value = '';
+    const m = document.getElementById('to-modal-rechazar');
+    m.classList.remove('hidden');
+    m.style.display = 'flex';
+  }
+
+  function cerrarModalRechazar() {
+    StoreState.pedidoRechazandoId = null;
+    const m = document.getElementById('to-modal-rechazar');
+    if (m) { m.classList.add('hidden'); m.style.display = 'none'; }
+  }
+
+  async function confirmarRechazo() {
+    if (!StoreState.pedidoRechazandoId) return;
+    const motivo = (document.getElementById('to-mr-motivo')?.value || '').trim() || 'Comprobante no verificado';
+    const btn = document.getElementById('to-mr-btn-ok');
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = 'Rechazando...';
+    try {
+      const r = await window.BingoApi.call('apiRechazarPedidoOnline', {
+        pedidoId: StoreState.pedidoRechazandoId,
+        motivo: motivo
+      });
+      if (r && r.success) {
+        cerrarModalRechazar();
+        window.showT(r.message || 'Pedido rechazado');
+        cargarPedidos();
+      } else {
+        window.showT(r ? r.message : 'No se pudo rechazar', true);
+      }
+    } catch (e) {
+      window.showT('Error de conexión al rechazar', true);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = orig;
+    }
+  }
+
+  function copiarMensajePedido(pedidoId) {
+    const p = StoreState.pedidos.find(x => x.pedidoId === pedidoId);
+    if (!p) return;
+    const msg = typeof window.construirMensajeWhatsAppVenta === 'function'
+      ? window.construirMensajeWhatsAppVenta(p.clienteNombre, p.fechaSolo, p.horaSolo, p.urlPdf)
+      : `Hola ${p.clienteNombre}, tus cartones: ${p.urlPdf}`;
+    if (typeof window.copiarTextoPortapapeles_ === 'function') {
+      window.copiarTextoPortapapeles_(msg, 'Mensaje y link del PDF copiados');
+    }
+  }
+
+  function copiarLink() {
+    const url = getTiendaPublicUrl();
+    if (typeof window.copiarTextoPortapapeles_ === 'function') {
+      window.copiarTextoPortapapeles_(url, 'Enlace de tu Tienda Online copiado');
+    }
+  }
+
+  function abrirModalQr() {
+    const url = getTiendaPublicUrl();
+    const m = document.getElementById('to-modal-qr');
+    m.classList.remove('hidden');
+    m.style.display = 'flex';
+    const canvas = document.getElementById('to-qr-canvas');
+    if (canvas && typeof window.qrcode === 'function') {
+      const qr = window.qrcode(0, 'M');
+      qr.addData(url);
+      qr.make();
+      const count = qr.getModuleCount();
+      const size = 220;
+      const cell = size / count;
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = '#0f172a';
+      for (let r = 0; r < count; r++) {
+        for (let c = 0; c < count; c++) {
+          if (qr.isDark(r, c)) ctx.fillRect(c * cell, r * cell, Math.ceil(cell), Math.ceil(cell));
+        }
+      }
+    }
+  }
+
+  function cerrarModalQr() {
+    const m = document.getElementById('to-modal-qr');
+    if (m) { m.classList.add('hidden'); m.style.display = 'none'; }
+  }
+
+  function descargarQr() {
+    const canvas = document.getElementById('to-qr-canvas');
+    if (!canvas) return;
+    const cod = (window.App && App.org && App.org.codigo) ? App.org.codigo : 'BINGO';
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = `QR_Tienda_Online_${cod}.png`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  async function refrescarBadgeSilencioso() {
+    if (!window.App || !App.org || !App.org.permisos || App.org.permisos.permiteTiendaOnline !== true) return;
+    try {
+      const r = await window.BingoApi.call('apiListarPedidosOnline');
+      if (r && r.success) {
+        actualizarBadgesPendientes(r.pendientes || 0);
+      }
+    } catch (_) {}
+  }
+
+  function clearCache() {
+    StoreState.mounted = false;
+    StoreState.pedidos = [];
+  }
+
+  window.BingoTiendaOnline = {
+    mount,
+    cargarTodo,
+    cargarPedidos,
+    cambiarFiltro,
+    guardarConfig,
+    toggleFormNuevaCuenta,
+    agregarCuentaLista,
+    eliminarCuenta,
+    verComprobante,
+    cerrarModalComprobante,
+    aprobarPedido,
+    abrirModalRechazar,
+    cerrarModalRechazar,
+    confirmarRechazo,
+    copiarMensajePedido,
+    copiarLink,
+    abrirModalQr,
+    cerrarModalQr,
+    descargarQr,
+    refrescarBadgeSilencioso,
+    clearCache
+  };
+})();

@@ -198,7 +198,7 @@ function iniciarApp(vistaInicial = 'v-dash') {
   cargarPatronesMemoria();
 
   const savedAdmTab = parseInt(sessionStorage.getItem('bingo_last_adm_tab') || '1', 10);
-  if (esAdmin && savedAdmTab >= 1 && savedAdmTab <= 7) {
+  if (esAdmin && savedAdmTab >= 1 && savedAdmTab <= 8) {
     App.modoAdm = savedAdmTab;
   }
 
@@ -217,6 +217,7 @@ function aplicarPresetPlan(tipo) {
     document.getElementById('sa-p-verificador').checked = true;
     document.getElementById('sa-p-anular').checked = false;
     document.getElementById('sa-p-fisicos').checked = false;
+    if (document.getElementById('sa-p-tienda')) document.getElementById('sa-p-tienda').checked = false;
   } else if (tipo === 'pro') {
     document.getElementById('sa-p-maxvend').value = 20;
     document.getElementById('sa-p-maxcart').value = 2000;
@@ -224,6 +225,7 @@ function aplicarPresetPlan(tipo) {
     document.getElementById('sa-p-verificador').checked = true;
     document.getElementById('sa-p-anular').checked = true;
     document.getElementById('sa-p-fisicos').checked = true;
+    if (document.getElementById('sa-p-tienda')) document.getElementById('sa-p-tienda').checked = true;
   } else {
     document.getElementById('sa-p-maxvend').value = 100;
     document.getElementById('sa-p-maxcart').value = 6000;
@@ -231,6 +233,7 @@ function aplicarPresetPlan(tipo) {
     document.getElementById('sa-p-verificador').checked = true;
     document.getElementById('sa-p-anular').checked = true;
     document.getElementById('sa-p-fisicos').checked = true;
+    if (document.getElementById('sa-p-tienda')) document.getElementById('sa-p-tienda').checked = true;
   }
 }
 
@@ -605,6 +608,10 @@ function aplicarPermisosPlan() {
   if (document.getElementById('btn-adm2')) document.getElementById('btn-adm2').style.display = (p.usaVerificador === false) ? 'none' : 'inline-block';
   if (document.getElementById('btn-adm4')) document.getElementById('btn-adm4').style.display = (p.permiteAnular === false) ? 'none' : 'inline-block';
   if (document.getElementById('btn-adm6')) document.getElementById('btn-adm6').style.display = (p.permiteFisicos === false) ? 'none' : 'inline-block';
+  if (document.getElementById('btn-adm8')) document.getElementById('btn-adm8').style.display = (p.permiteTiendaOnline === true) ? 'inline-block' : 'none';
+  if (p.permiteTiendaOnline === true && window.BingoTiendaOnline && window.BingoTiendaOnline.refrescarBadgeSilencioso) {
+    window.BingoTiendaOnline.refrescarBadgeSilencioso();
+  }
   if (p.maxCartonesEvento && document.getElementById('ai-tot')) {
     document.getElementById('ai-tot').placeholder = `Máx: ${p.maxCartonesEvento}`;
     document.getElementById('ai-tot').max = p.maxCartonesEvento;
@@ -624,6 +631,7 @@ async function crearOrganizacionSaaS() {
       usaVerificador: document.getElementById('sa-p-verificador').checked,
       permiteAnular: document.getElementById('sa-p-anular').checked,
       permiteFisicos: document.getElementById('sa-p-fisicos').checked,
+      permiteTiendaOnline: Boolean(document.getElementById('sa-p-tienda')?.checked),
       maxVendedores: parseInt(document.getElementById('sa-p-maxvend').value) || 15,
       maxCartonesEvento: parseInt(document.getElementById('sa-p-maxcart').value) || 1500
     }
@@ -714,6 +722,7 @@ function renderOrganizacionesSaaS() {
             <span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded">🎫 ${p.maxCartonesEvento || 1500} Cart./Ev</span>
             <span class="px-1.5 py-0.5 rounded ${p.usaBilletera !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-400'}">💰 Saldo</span>
             <span class="px-1.5 py-0.5 rounded ${p.usaVerificador !== false ? 'bg-purple-50 text-purple-700' : 'bg-gray-100 text-gray-400'}">🎱 Verif.</span>
+            <span class="px-1.5 py-0.5 rounded ${p.permiteTiendaOnline === true ? 'bg-teal-50 text-teal-700' : 'bg-gray-100 text-gray-400'}">🛒 Tienda</span>
           </div>
         </div>
         <div class="flex items-center gap-1.5 flex-shrink-0">
@@ -910,6 +919,7 @@ function abrirModalEditarPlan(idx) {
   document.getElementById('ep-verificador').checked = p.usaVerificador !== false;
   document.getElementById('ep-anular').checked = p.permiteAnular !== false;
   document.getElementById('ep-fisicos').checked = p.permiteFisicos !== false;
+  if (document.getElementById('ep-tienda')) document.getElementById('ep-tienda').checked = p.permiteTiendaOnline === true;
   document.getElementById('ep-maxvend').value = p.maxVendedores || 15;
   document.getElementById('ep-maxcart').value = p.maxCartonesEvento || 1500;
 
@@ -931,6 +941,7 @@ async function guardarEdicionPlanSaaS() {
     usaVerificador: document.getElementById('ep-verificador').checked,
     permiteAnular: document.getElementById('ep-anular').checked,
     permiteFisicos: document.getElementById('ep-fisicos').checked,
+    permiteTiendaOnline: Boolean(document.getElementById('ep-tienda')?.checked),
     maxVendedores: parseInt(document.getElementById('ep-maxvend').value) || 15,
     maxCartonesEvento: parseInt(document.getElementById('ep-maxcart').value) || 1500
   };
@@ -1738,7 +1749,13 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
             document.getElementById('btn-adm4').className = m==4 ? 'tab-btn tab-active text-[10px] py-2 px-1 flex-shrink-0 whitespace-nowrap text-red-600' : 'tab-btn tab-inactive text-[10px] py-2 px-1 bg-transparent flex-shrink-0 whitespace-nowrap text-red-600'; 
             document.getElementById('btn-adm5').className = m==5 ? 'tab-btn tab-active text-[10px] py-2 px-1 flex-shrink-0 whitespace-nowrap text-purple-600' : 'tab-btn tab-inactive text-[10px] py-2 px-1 bg-transparent flex-shrink-0 whitespace-nowrap text-purple-600'; 
             document.getElementById('btn-adm6').className = m==6 ? 'tab-btn tab-active text-[10px] py-2 px-1 flex-shrink-0 whitespace-nowrap text-orange-600' : 'tab-btn tab-inactive text-[10px] py-2 px-1 bg-transparent flex-shrink-0 whitespace-nowrap text-orange-600';
+            if (m === 8 && (!App.org || !App.org.permisos || App.org.permisos.permiteTiendaOnline !== true)) {
+                m = 1;
+                App.modoAdm = 1;
+                sessionStorage.setItem('bingo_last_adm_tab', '1');
+            }
             document.getElementById('btn-adm7').className = m==7 ? 'tab-btn tab-active text-[10px] py-2 px-1 flex-shrink-0 whitespace-nowrap text-green-600' : 'tab-btn tab-inactive text-[10px] py-2 px-1 bg-transparent flex-shrink-0 whitespace-nowrap text-green-600';
+            if (document.getElementById('btn-adm8')) document.getElementById('btn-adm8').className = m==8 ? 'tab-btn tab-active text-[10px] py-2 px-1 flex-shrink-0 whitespace-nowrap text-emerald-700' : 'tab-btn tab-inactive text-[10px] py-2 px-1 bg-transparent flex-shrink-0 whitespace-nowrap text-emerald-700';
 
             document.getElementById('adm-estandar').style.display = m==1 ? 'block' : 'none'; 
             document.getElementById('adm-verificador').style.display = m==2 ? 'block' : 'none'; 
@@ -1747,6 +1764,7 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
             document.getElementById('adm-vendedores').style.display = m==5 ? 'block' : 'none'; 
             document.getElementById('adm-fisicos').style.display = m==6 ? 'block' : 'none';
             document.getElementById('adm-digital-a4').style.display = m==7 ? 'block' : 'none';
+            if (document.getElementById('adm-tienda')) document.getElementById('adm-tienda').style.display = m==8 ? 'block' : 'none';
             
             if(m===1 || m===3) loadListasFechasAdmin();
             if(m===2) loadFechasVerificador(); 
@@ -1756,6 +1774,12 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
                 document.getElementById('adm-digital-a4').classList.remove('hidden');
                 if (window.BingoDigitalA4) {
                     window.BingoDigitalA4.mount('adm-digital-a4');
+                }
+            }
+            if (m === 8) {
+                document.getElementById('adm-tienda')?.classList.remove('hidden');
+                if (window.BingoTiendaOnline) {
+                    window.BingoTiendaOnline.mount('adm-tienda');
                 }
             }
         }
@@ -2215,6 +2239,7 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
             sessionStorage.removeItem('bingo_last_view');
             sessionStorage.removeItem('bingo_last_adm_tab');
             if (window.BingoDigitalA4 && window.BingoDigitalA4.clearCache) window.BingoDigitalA4.clearCache();
+            if (window.BingoTiendaOnline && window.BingoTiendaOnline.clearCache) window.BingoTiendaOnline.clearCache();
             if (window.BingoApi && window.BingoApi.setToken) window.BingoApi.setToken('');
 
             pausarAutoCaller();

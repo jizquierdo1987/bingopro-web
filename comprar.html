@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Comprar Cartones Oficiales · BingoPro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="./config.js?v=1797865795242"></script>
+  <script src="./api.js?v=1797865795242"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="icon" type="image/png" href="./favicon.png?v=1797865795242" />
+  <link rel="apple-touch-icon" href="./favicon.png?v=1797865795242" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    .loader { border: 3px solid rgba(255,255,255,0.25); border-top: 3px solid #fff; border-radius: 50%; width: 18px; height: 18px; animation: spin 0.9s linear infinite; display: inline-block; }
+    .loader-dark { border: 3px solid #e2e8f0; border-top: 3px solid #059669; border-radius: 50%; width: 28px; height: 28px; animation: spin 0.9s linear infinite; display: inline-block; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    .toast { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 120; padding: 0.85rem 1.4rem; border-radius: 999px; color: #fff; font-weight: 800; font-size: 13px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); display: none; max-width: 92vw; text-align: center; }
+    body.theme-dark { background: #0b1120 !important; color: #f1f5f9 !important; }
+    body.theme-dark .surface-card { background: #111827 !important; border-color: #1f2937 !important; color: #f1f5f9 !important; }
+    body.theme-dark .surface-sub { background: #1e293b !important; border-color: #334155 !important; color: #e2e8f0 !important; }
+    body.theme-dark .inp-field { background: #0f172a !important; border-color: #334155 !important; color: #f8fafc !important; }
+    body.theme-dark .muted-txt { color: #94a3b8 !important; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
+
+  <div id="toast" class="toast"></div>
+
+  <!-- HEADER -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 surface-card">
+    <div class="max-w-2xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div id="org-logo-wrap" class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-black text-lg shrink-0 overflow-hidden shadow-sm">
+          <span id="org-logo-fallback">🎱</span>
+          <img id="org-logo-img" src="" alt="Logo" class="hidden w-full h-full object-contain bg-white p-0.5" />
+        </div>
+        <div class="min-w-0 leading-tight">
+          <h1 id="org-name-header" class="font-black text-sm sm:text-base truncate">Tienda Oficial de Bingo</h1>
+          <p class="text-[11px] text-emerald-600 font-bold">Compra 100% verificada · PDF por WhatsApp</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="abrirModalConsultarPedido()" class="px-3 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 surface-sub transition">
+          <i class="fa-solid fa-magnifying-glass"></i> <span class="hidden sm:inline">Mi Pedido</span>
+        </button>
+        <button type="button" onclick="toggleTheme()" title="Tema claro/oscuro" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center surface-sub transition">
+          <i id="ico-theme" class="fa-solid fa-moon"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <main class="flex-1 w-full max-w-2xl mx-auto px-4 py-5 space-y-4">
+
+    <!-- ESTADO DE CARGA -->
+    <div id="state-loading" class="surface-card bg-white rounded-3xl border border-slate-200 p-10 text-center space-y-3 shadow-sm">
+      <div class="loader-dark"></div>
+      <p class="text-sm font-bold text-slate-600 muted-txt">Cargando sorteos y métodos de pago...</p>
+    </div>
+
+    <!-- ESTADO ERROR / PAUSADA / SIN PLAN -->
+    <div id="state-unavailable" class="hidden surface-card bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-4 shadow-sm">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-2xl">
+        <i class="fa-solid fa-store-slash"></i>
+      </div>
+      <div>
+        <h2 id="unavail-title" class="text-lg font-black">Tienda no disponible</h2>
+        <p id="unavail-msg" class="text-xs text-slate-500 muted-txt mt-1">Verifica el enlace con el organizador.</p>
+      </div>
+      <a id="unavail-wa-btn" href="#" target="_blank" rel="noopener noreferrer" class="hidden inline-flex items-center justify-center gap-2 px-5 h-11 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow">
+        <i class="fa-brands fa-whatsapp text-base"></i> Contactar al Organizador
+      </a>
+    </div>
+
+    <!-- FLUJO DE COMPRA -->
+    <div id="state-shop" class="hidden space-y-4">
+
+      <!-- HERO DE BIENVENIDA -->
+      <div class="bg-gradient-to-br from-emerald-600 to-teal-700 rounded-3xl p-5 text-white shadow-lg">
+        <span class="inline-block px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-black uppercase tracking-wider mb-1.5">🎟️ Venta Online Oficial</span>
+        <h2 id="shop-title" class="text-xl sm:text-2xl font-black leading-tight">Compra tus Cartones Oficiales</h2>
+        <p id="shop-subtitle" class="text-xs sm:text-sm text-emerald-100 mt-1">Selecciona tu sorteo, realiza el pago y sube tu comprobante.</p>
+      </div>
+
+      <!-- PASO 1: SORTEO Y CANTIDAD -->
+      <section class="surface-card bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-3.5">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-black flex items-center justify-center">1</span>
+          <h3 class="font-black text-sm uppercase tracking-wide">Elige tu Sorteo y Paquete</h3>
+        </div>
+
+        <div id="no-draws-alert" class="hidden p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold text-center">
+          Por el momento no hay sorteos abiertos con cartones disponibles.
+        </div>
+
+        <div id="draws-form-wrap" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 muted-txt mb-1">Sorteo Disponible</label>
+            <select id="sel-sorteo" onchange="onSelectSorteo()" class="inp-field w-full h-12 px-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 font-bold text-sm focus:border-emerald-500 outline-none"></select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 muted-txt mb-1">Paquete Base</label>
+              <select id="sel-paquete" onchange="actualizarResumenCompra()" class="inp-field w-full h-12 px-3.5 rounded-2xl border-2 border-emerald-300 bg-emerald-50/50 font-black text-sm focus:border-emerald-500 outline-none"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 muted-txt mb-1">Cantidad de Paquetes</label>
+              <div class="flex items-center justify-between h-12 px-2 rounded-2xl border-2 border-slate-200 bg-slate-50 surface-sub">
+                <button type="button" onclick="cambiarMulti(-1)" class="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-700 font-black text-lg flex items-center justify-center active:scale-95">-</button>
+                <span id="txt-multi" class="font-black text-lg text-emerald-700">1</span>
+                <button type="button" onclick="cambiarMulti(1)" class="w-9 h-9 rounded-xl bg-emerald-600 text-white font-black text-lg flex items-center justify-center active:scale-95">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- RESUMEN TOTAL A PAGAR -->
+          <div class="p-3.5 rounded-2xl bg-slate-900 text-white flex items-center justify-between">
+            <div>
+              <span class="block text-[10px] uppercase tracking-wider text-slate-400 font-bold">Recibirás</span>
+              <span class="text-base font-black"><span id="res-total-cartones">0</span> cartones oficiales</span>
+            </div>
+            <div class="text-right">
+              <span class="block text-[10px] uppercase tracking-wider text-emerald-300 font-bold">Total a Pagar</span>
+              <span id="res-total-pagar" class="text-2xl font-black text-emerald-400">$0.00</span>
+            </div>
+          </div>
+
+          <!-- NÚMEROS DE LA SUERTE OPCIONAL -->
+          <div id="wrap-suerte" class="p-3 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-1">
+            <label class="block text-[11px] font-extrabold text-amber-900">🍀 Números de la Suerte (Opcional)</label>
+            <input type="text" id="inp-suerte" placeholder="Ej: 7, 15, 24 (déjalo vacío para azar)" class="inp-field w-full h-10 px-3 rounded-xl border border-amber-300 bg-white text-xs font-bold outline-none" />
+          </div>
+        </div>
+      </section>
+
+      <!-- PASO 2: CUENTAS DE PAGO -->
+      <section class="surface-card bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-black flex items-center justify-center">2</span>
+          <h3 class="font-black text-sm uppercase tracking-wide">Realiza tu Pago en una Cuenta Oficial</h3>
+        </div>
+        <p class="text-xs text-slate-500 muted-txt">Toca la cuenta que vas a usar para copiar sus datos y seleccionarla en tu pedido.</p>
+
+        <div id="lista-cuentas-pago" class="space-y-2.5"></div>
+      </section>
+
+      <!-- PASO 3: DATOS Y COMPROBANTE -->
+      <section class="surface-card bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-3.5">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-black flex items-center justify-center">3</span>
+          <h3 class="font-black text-sm uppercase tracking-wide">Tus Datos y Comprobante de Pago</h3>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 muted-txt mb-1">Nombre y Apellido Completo *</label>
+            <input type="text" id="inp-nombre" autocomplete="name" oninput="validarFormularioCompra()" placeholder="Ej: María Fernanda López" class="inp-field w-full h-12 px-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 font-bold text-sm focus:border-emerald-500 outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 muted-txt mb-1">Tu WhatsApp (donde recibirás el PDF) *</label>
+            <input type="tel" id="inp-wa" inputmode="tel" autocomplete="tel" oninput="validarWaCompra()" placeholder="Ej: 0999017093 o 593999017093" class="inp-field w-full h-12 px-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 font-bold text-sm focus:border-emerald-500 outline-none" />
+            <div id="wa-status-box" class="hidden mt-1.5 text-[11px] font-bold px-3 py-1.5 rounded-xl"></div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 muted-txt mb-1">N.° de Comprobante / Referencia (Recomendado)</label>
+            <input type="text" id="inp-ref" oninput="validarFormularioCompra()" placeholder="Ej: 84920145 (aparece en tu recibo bancario)" class="inp-field w-full h-11 px-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 font-bold text-sm focus:border-emerald-500 outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 muted-txt mb-1">Captura o Foto del Comprobante *</label>
+            <input type="file" id="inp-comprobante" accept="image/*" class="hidden" onchange="procesarComprobante(this)" />
+            <button type="button" onclick="document.getElementById('inp-comprobante').click()" id="btn-upload-comp"
+              class="w-full py-4 px-4 rounded-2xl border-2 border-dashed border-emerald-400 bg-emerald-50/60 hover:bg-emerald-50 text-emerald-800 font-extrabold text-xs flex flex-col items-center justify-center gap-1.5 transition">
+              <i class="fa-solid fa-cloud-arrow-up text-2xl text-emerald-600"></i>
+              <span id="lbl-upload-comp">Toca aquí para adjuntar foto del comprobante</span>
+              <span class="text-[10px] font-semibold text-emerald-700/80">JPG / PNG · Se optimiza automáticamente</span>
+            </button>
+            <div id="preview-comp-wrap" class="hidden mt-2.5 p-2.5 rounded-2xl bg-slate-50 border border-slate-200 surface-sub flex items-center gap-3">
+              <img id="preview-comp-img" src="" alt="Comprobante" class="w-16 h-16 object-cover rounded-xl border border-slate-300 shrink-0" />
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-black text-emerald-700">✅ Comprobante listo</p>
+                <p id="preview-comp-info" class="text-[11px] text-slate-500 truncate">Imagen optimizada</p>
+              </div>
+              <button type="button" onclick="quitarComprobante()" class="w-8 h-8 rounded-xl bg-red-100 text-red-600 font-bold text-xs shrink-0"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          </div>
+
+          <p id="shop-instrucciones" class="text-[11px] text-slate-500 muted-txt bg-slate-50 surface-sub p-3 rounded-2xl border border-slate-200 leading-relaxed"></p>
+
+          <button type="button" id="btn-enviar-pedido" disabled onclick="enviarPedidoOnline()"
+            class="w-full h-14 rounded-2xl bg-slate-300 text-slate-500 font-black text-base flex items-center justify-center gap-2 transition cursor-not-allowed opacity-75">
+            <i class="fa-solid fa-paper-plane"></i> Enviar Pedido y Comprobante
+          </button>
+          <p id="form-hint" class="text-[11px] font-semibold text-slate-400 text-center">
+            Selecciona cuenta de pago, completa tus datos y adjunta el comprobante.
+          </p>
+        </div>
+      </section>
+    </div>
+
+    <!-- ESTADO ÉXITO TRAS ENVIAR PEDIDO -->
+    <div id="state-success" class="hidden surface-card bg-white rounded-3xl border border-emerald-200 p-6 sm:p-8 text-center space-y-4 shadow-md">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-3xl">
+        <i class="fa-solid fa-circle-check"></i>
+      </div>
+      <div>
+        <span class="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-black uppercase">⏳ En verificación por el administrador</span>
+        <h2 class="text-2xl font-black mt-2">¡Pedido Recibido!</h2>
+        <p class="text-xs text-slate-500 muted-txt mt-1">Guarda tu código de seguimiento. Cuando confirmemos tu pago te enviaremos el PDF oficial por WhatsApp.</p>
+      </div>
+
+      <div class="bg-slate-50 surface-sub border border-slate-200 rounded-2xl p-4 text-xs space-y-2 text-left">
+        <div class="flex justify-between"><span class="text-slate-500 font-bold">Código Pedido:</span><span id="ok-pedido-id" class="font-mono font-black text-emerald-700 text-sm">PED-0000</span></div>
+        <div class="flex justify-between"><span class="text-slate-500 font-bold">Sorteo:</span><span id="ok-sorteo" class="font-bold">--</span></div>
+        <div class="flex justify-between"><span class="text-slate-500 font-bold">Cartones:</span><span id="ok-cartones" class="font-black">--</span></div>
+        <div class="flex justify-between"><span class="text-slate-500 font-bold">Total declarado:</span><span id="ok-monto" class="font-black text-emerald-700">--</span></div>
+      </div>
+
+      <div class="space-y-2 pt-1">
+        <a id="ok-btn-wa-notify" href="#" target="_blank" rel="noopener noreferrer"
+          class="hidden w-full h-12 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg transition">
+          <i class="fa-brands fa-whatsapp text-xl"></i> Avisar por WhatsApp al Organizador
+        </a>
+        <button type="button" onclick="abrirModalConsultarPedido(true)" class="w-full h-11 rounded-2xl bg-slate-900 hover:bg-black text-white font-bold text-xs transition">
+          🔍 Consultar estado de mi pedido
+        </button>
+        <button type="button" onclick="hacerOtroPedido()" class="w-full h-10 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs surface-sub transition">
+          Comprar otro paquete
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <footer class="py-5 text-center text-[11px] text-slate-400">
+    Plataforma oficial <strong>BingoPro</strong> · Desarrollado por <a href="https://appnexo.dev" target="_blank" class="font-bold text-emerald-600 hover:underline">AppNexo</a>
+  </footer>
+
+  <!-- MODAL: CONSULTAR ESTADO DE MI PEDIDO -->
+  <div id="modal-consulta" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm items-center justify-center p-4" onclick="if(event.target===this) cerrarModalConsultarPedido()">
+    <div class="surface-card bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-black text-base">🔍 Estado de mi Pedido</h3>
+        <button type="button" onclick="cerrarModalConsultarPedido()" class="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 font-bold text-xs surface-sub">✕</button>
+      </div>
+      <div class="space-y-2.5">
+        <input type="text" id="q-pedido-id" placeholder="Código de pedido (Ej: PED-0101)" class="inp-field w-full h-11 px-3.5 rounded-xl border-2 border-slate-200 bg-slate-50 font-mono font-black uppercase text-sm outline-none" />
+        <input type="tel" id="q-pedido-wa" placeholder="Tu WhatsApp (al menos últimos 4 dígitos)" class="inp-field w-full h-11 px-3.5 rounded-xl border-2 border-slate-200 bg-slate-50 font-bold text-sm outline-none" />
+        <button type="button" id="btn-q-buscar" onclick="ejecutarConsultaPedido()" class="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow">
+          Consultar ahora
+        </button>
+      </div>
+      <div id="q-resultado" class="hidden p-4 rounded-2xl border text-xs space-y-2"></div>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const ORG_CODE = (params.get('org') || '').trim().toUpperCase();
+
+    const Shop = {
+      org: null,
+      tienda: null,
+      sorteos: [],
+      multi: 1,
+      selectedAccountIdx: -1,
+      compBase64: '',
+      compMime: 'image/jpeg',
+      lastPedidoId: '',
+      lastWaClean: ''
+    };
+
+    function showT(msg, isError = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.background = isError ? '#ef4444' : '#059669';
+      t.style.display = 'block';
+      setTimeout(() => { t.style.display = 'none'; }, 3600);
+    }
+
+    function toggleTheme() {
+      const isDark = document.body.classList.toggle('theme-dark');
+      localStorage.setItem('bingoProTheme', isDark ? 'dark' : 'light');
+      document.getElementById('ico-theme').className = isDark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon';
+    }
+    if (localStorage.getItem('bingoProTheme') === 'dark') {
+      document.body.classList.add('theme-dark');
+      document.addEventListener('DOMContentLoaded', () => {
+        const i = document.getElementById('ico-theme');
+        if (i) i.className = 'fa-solid fa-sun text-amber-400';
+      });
+    }
+
+    function normalizarYValidarWhatsApp(rawInput) {
+      const raw = String(rawInput || '').trim();
+      let digits = raw.replace(/\D/g, '');
+      if (!digits) return { ok: false, clean: '', msg: 'Ingresa tu número de WhatsApp.' };
+      let nota = '';
+      if (/^09\d{8}$/.test(digits)) { digits = '593' + digits.slice(1); nota = 'Normalizado a Ecuador'; }
+      else if (/^9\d{8}$/.test(digits)) { digits = '593' + digits; nota = 'Agregado +593'; }
+      else if (/^59309\d{8}$/.test(digits)) { digits = '593' + digits.slice(4); nota = 'Corregido (+593)'; }
+
+      if (digits.startsWith('09')) {
+        if (digits.length < 10) return { ok: false, clean: digits, msg: `Faltan ${10 - digits.length} dígito(s) (${digits.length}/10 Ecuador).` };
+        if (digits.length > 10) return { ok: false, clean: digits, msg: `Sobran ${digits.length - 10} dígito(s) (${digits.length}/10 Ecuador).` };
+      }
+      if (digits.startsWith('0')) return { ok: false, clean: digits, msg: 'Escribe tu celular de 10 dígitos (Ej: 0999017093) o con código de país.' };
+      if (digits.startsWith('593')) {
+        if (digits.length !== 12) return { ok: false, clean: digits, msg: `Ecuador requiere 12 dígitos con 593 (tienes ${digits.length}).` };
+        if (digits[3] !== '9') return { ok: false, clean: digits, msg: 'Un celular de Ecuador debe empezar con 5939...' };
+        return { ok: true, clean: digits, formatted: `+593 ${digits.slice(3,5)} ${digits.slice(5,8)} ${digits.slice(8)}`, nota: nota || 'WhatsApp válido' };
+      }
+      if (digits.length < 10 || digits.length > 15) return { ok: false, clean: digits, msg: `Número internacional inválido (${digits.length} dígitos).` };
+      return { ok: true, clean: digits, formatted: '+' + digits, nota: 'WhatsApp internacional válido' };
+    }
+
+    function validarWaCompra() {
+      const val = document.getElementById('inp-wa').value.trim();
+      const box = document.getElementById('wa-status-box');
+      if (!val) { box.classList.add('hidden'); validarFormularioCompra(); return; }
+      const res = normalizarYValidarWhatsApp(val);
+      box.classList.remove('hidden');
+      if (res.ok) {
+        box.className = 'mt-1.5 text-[11px] font-bold px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200';
+        box.textContent = `✅ ${res.nota}: ${res.formatted}`;
+      } else {
+        box.className = 'mt-1.5 text-[11px] font-bold px-3 py-1.5 rounded-xl bg-red-50 text-red-700 border border-red-200';
+        box.textContent = `❌ ${res.msg}`;
+      }
+      validarFormularioCompra();
+    }
+
+    async function cargarTienda() {
+      if (!ORG_CODE) {
+        mostrarNoDisponible('Enlace incompleto', 'Falta el código de organización en el enlace (ejemplo: comprar.html?org=SOLID1).', '');
+        return;
+      }
+      try {
+        const r = await window.BingoApi.call('apiObtenerCatalogoTiendaPublica', ORG_CODE);
+        document.getElementById('state-loading').classList.add('hidden');
+        if (!r || !r.success) {
+          mostrarNoDisponible(
+            r && r.orgNombre ? r.orgNombre : 'Tienda no disponible',
+            r ? r.message : 'No se pudo cargar la tienda.',
+            r ? (r.whatsappSoporte || '') : ''
+          );
+          return;
+        }
+
+        Shop.org = r.org;
+        Shop.tienda = r.tienda;
+        Shop.sorteos = r.sorteos || [];
+
+        document.title = `Comprar Cartones · ${Shop.org.nombre}`;
+        document.getElementById('org-name-header').textContent = Shop.org.nombre;
+        if (Shop.org.logoBase64) {
+          const img = document.getElementById('org-logo-img');
+          img.src = Shop.org.logoBase64;
+          img.classList.remove('hidden');
+          document.getElementById('org-logo-fallback').classList.add('hidden');
+        }
+        document.getElementById('shop-title').textContent = Shop.tienda.titulo || 'Compra tus Cartones Oficiales';
+        document.getElementById('shop-subtitle').textContent = Shop.tienda.subtitulo || '';
+        const inst = document.getElementById('shop-instrucciones');
+        if (Shop.tienda.instrucciones) {
+          inst.textContent = 'ℹ️ ' + Shop.tienda.instrucciones;
+          inst.classList.remove('hidden');
+        } else {
+          inst.classList.add('hidden');
+        }
+        document.getElementById('wrap-suerte').classList.toggle('hidden', Shop.tienda.permitirSuerte === false);
+
+        renderSorteos();
+        renderCuentasPago();
+        document.getElementById('state-shop').classList.remove('hidden');
+        validarFormularioCompra();
+      } catch (e) {
+        document.getElementById('state-loading').classList.add('hidden');
+        mostrarNoDisponible('Error de conexión', 'No pudimos conectar con el servidor. Intenta recargar en unos segundos.', '');
+      }
+    }
+
+    function mostrarNoDisponible(titulo, msg, waSoporte) {
+      document.getElementById('state-loading').classList.add('hidden');
+      document.getElementById('unavail-title').textContent = titulo;
+      document.getElementById('unavail-msg').textContent = msg;
+      const btn = document.getElementById('unavail-wa-btn');
+      const tel = String(waSoporte || '').replace(/\D/g, '');
+      if (tel) {
+        btn.href = `https://api.whatsapp.com/send?phone=${tel}&text=${encodeURIComponent('Hola, deseo comprar cartones de bingo.')}`;
+        btn.classList.remove('hidden');
+      }
+      document.getElementById('state-unavailable').classList.remove('hidden');
+    }
+
+    function renderSorteos() {
+      const selS = document.getElementById('sel-sorteo');
+      if (Shop.sorteos.length === 0) {
+        document.getElementById('no-draws-alert').classList.remove('hidden');
+        document.getElementById('draws-form-wrap').classList.add('hidden');
+        return;
+      }
+      document.getElementById('no-draws-alert').classList.add('hidden');
+      document.getElementById('draws-form-wrap').classList.remove('hidden');
+      selS.innerHTML = Shop.sorteos.map((s, idx) => {
+        const tagSort = s.sorteo ? `Sorteo #${s.sorteo} · ` : '';
+        return `<option value="${idx}">${tagSort}${s.fechaBingo} (${s.modalidad} bolas)</option>`;
+      }).join('');
+      onSelectSorteo();
+    }
+
+    function onSelectSorteo() {
+      const idx = parseInt(document.getElementById('sel-sorteo').value, 10) || 0;
+      const s = Shop.sorteos[idx];
+      const selP = document.getElementById('sel-paquete');
+      if (!s) return;
+      const mon = Shop.org ? Shop.org.moneda : '$';
+      selP.innerHTML = s.paquetes.map((p, pIdx) =>
+        `<option value="${pIdx}">${p.cantidad} Cartones — ${mon}${Number(p.precio).toFixed(2)} (${p.stockPaquetes} disp.)</option>`
+      ).join('');
+      Shop.multi = 1;
+      actualizarResumenCompra();
+    }
+
+    function cambiarMulti(delta) {
+      const s = Shop.sorteos[parseInt(document.getElementById('sel-sorteo').value, 10) || 0];
+      const p = s && s.paquetes[parseInt(document.getElementById('sel-paquete').value, 10) || 0];
+      const maxStock = p ? Math.min(20, p.stockPaquetes) : 1;
+      const next = Shop.multi + delta;
+      if (next >= 1 && next <= maxStock) {
+        Shop.multi = next;
+        actualizarResumenCompra();
+      }
+    }
+
+    function actualizarResumenCompra() {
+      const s = Shop.sorteos[parseInt(document.getElementById('sel-sorteo').value, 10) || 0];
+      const p = s && s.paquetes[parseInt(document.getElementById('sel-paquete').value, 10) || 0];
+      if (!p) return;
+      if (Shop.multi > p.stockPaquetes) Shop.multi = Math.max(1, p.stockPaquetes);
+      const mon = Shop.org ? Shop.org.moneda : '$';
+      document.getElementById('txt-multi').textContent = Shop.multi;
+      document.getElementById('res-total-cartones').textContent = p.cantidad * Shop.multi;
+      document.getElementById('res-total-pagar').textContent = mon + (p.precio * Shop.multi).toFixed(2);
+      validarFormularioCompra();
+    }
+
+    function renderCuentasPago() {
+      const cont = document.getElementById('lista-cuentas-pago');
+      const cuentas = (Shop.tienda && Shop.tienda.cuentas) || [];
+      if (cuentas.length === 0) {
+        cont.innerHTML = '<div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold text-center">El organizador aún no ha configurado cuentas de cobro.</div>';
+        return;
+      }
+      if (Shop.selectedAccountIdx === -1) Shop.selectedAccountIdx = 0;
+
+      cont.innerHTML = cuentas.map((c, idx) => {
+        const sel = idx === Shop.selectedAccountIdx;
+        const icono = c.tipo.toLowerCase().includes('paypal') ? 'fa-brands fa-paypal text-blue-600'
+          : (c.tipo.toLowerCase().includes('billetera') ? 'fa-solid fa-mobile-screen-button text-purple-600' : 'fa-solid fa-building-columns text-emerald-600');
+        return `
+          <div onclick="seleccionarCuenta(${idx})" class="cursor-pointer p-3.5 rounded-2xl border-2 transition ${sel ? 'border-emerald-500 bg-emerald-50/50 shadow-sm' : 'border-slate-200 bg-slate-50/70 surface-sub'}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-base shrink-0">
+                  <i class="${icono}"></i>
+                </div>
+                <div>
+                  <div class="font-black text-sm leading-tight">${c.entidad}</div>
+                  <div class="text-[11px] text-slate-500 muted-txt font-semibold">${c.tipo}${c.tipoCuenta ? ' · ' + c.tipoCuenta : ''}</div>
+                </div>
+              </div>
+              <span class="w-5 h-5 rounded-full border-2 flex items-center justify-center ${sel ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300'}">
+                ${sel ? '<i class="fa-solid fa-check text-[10px]"></i>' : ''}
+              </span>
+            </div>
+
+            <div class="mt-2.5 pt-2.5 border-t border-slate-200/70 text-xs space-y-1">
+              ${c.numero ? `<div class="flex items-center justify-between gap-2"><span class="text-slate-500 muted-txt font-semibold">N.° Cuenta:</span><span class="font-mono font-black text-sm">${c.numero}</span></div>` : ''}
+              ${c.titular ? `<div class="flex items-center justify-between gap-2"><span class="text-slate-500 muted-txt font-semibold">Titular:</span><span class="font-bold text-right">${c.titular}</span></div>` : ''}
+              ${c.identificacion ? `<div class="flex items-center justify-between gap-2"><span class="text-slate-500 muted-txt font-semibold">Cédula / RUC:</span><span class="font-mono font-bold">${c.identificacion}</span></div>` : ''}
+              ${c.nota ? `<p class="text-[11px] text-slate-500 muted-txt pt-0.5">${c.nota}</p>` : ''}
+            </div>
+
+            <div class="flex flex-wrap gap-2 mt-2.5">
+              ${c.numero ? `<button type="button" onclick="event.stopPropagation(); copiarTexto('${c.numero.replace(/'/g, '')}', 'Número de cuenta copiado')" class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-slate-800 font-bold text-[11px] flex items-center gap-1 hover:bg-slate-100"><i class="fa-regular fa-copy"></i> Copiar cuenta</button>` : ''}
+              ${c.identificacion ? `<button type="button" onclick="event.stopPropagation(); copiarTexto('${c.identificacion.replace(/'/g, '')}', 'Cédula/RUC copiado')" class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-slate-800 font-bold text-[11px] flex items-center gap-1 hover:bg-slate-100"><i class="fa-regular fa-id-card"></i> Copiar ID</button>` : ''}
+              ${c.link ? `<a href="${c.link}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] flex items-center gap-1"><i class="fa-solid fa-arrow-up-right-from-square"></i> Ir a pagar</a>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function seleccionarCuenta(idx) {
+      Shop.selectedAccountIdx = idx;
+      renderCuentasPago();
+      validarFormularioCompra();
+    }
+
+    async function copiarTexto(txt, msg) {
+      try { await navigator.clipboard.writeText(txt); } catch (e) {
+        const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+      }
+      showT(msg || 'Copiado');
+    }
+
+    function procesarComprobante(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      document.getElementById('lbl-upload-comp').textContent = 'Optimizando imagen...';
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxDim = 1280;
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+          Shop.compBase64 = dataUrl;
+          Shop.compMime = 'image/jpeg';
+
+          const kb = Math.round((dataUrl.length * 3) / 4 / 1024);
+          document.getElementById('preview-comp-img').src = dataUrl;
+          document.getElementById('preview-comp-info').textContent = `${file.name} · ${kb} KB`;
+          document.getElementById('preview-comp-wrap').classList.remove('hidden');
+          document.getElementById('lbl-upload-comp').textContent = 'Cambiar foto del comprobante';
+          validarFormularioCompra();
+        };
+        img.onerror = () => {
+          showT('Archivo de imagen no válido. Usa JPG o PNG.', true);
+          document.getElementById('lbl-upload-comp').textContent = 'Toca aquí para adjuntar foto del comprobante';
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function quitarComprobante() {
+      Shop.compBase64 = '';
+      document.getElementById('inp-comprobante').value = '';
+      document.getElementById('preview-comp-wrap').classList.add('hidden');
+      document.getElementById('lbl-upload-comp').textContent = 'Toca aquí para adjuntar foto del comprobante';
+      validarFormularioCompra();
+    }
+
+    function validarFormularioCompra() {
+      const btn = document.getElementById('btn-enviar-pedido');
+      const hint = document.getElementById('form-hint');
+      const hasDraws = Shop.sorteos.length > 0;
+      const cuentas = (Shop.tienda && Shop.tienda.cuentas) || [];
+      const hasCuenta = cuentas.length > 0 && Shop.selectedAccountIdx >= 0;
+      const nomOk = (document.getElementById('inp-nombre').value || '').trim().length >= 3;
+      const waCheck = normalizarYValidarWhatsApp(document.getElementById('inp-wa').value || '');
+      const compOk = Boolean(Shop.compBase64);
+
+      let motivo = '';
+      if (!hasDraws) motivo = 'No hay sorteos abiertos disponibles.';
+      else if (!hasCuenta) motivo = 'Selecciona una cuenta bancaria o método de pago.';
+      else if (!nomOk) motivo = 'Ingresa tu nombre y apellido completo.';
+      else if (!waCheck.ok) motivo = 'Ingresa un número de WhatsApp válido.';
+      else if (!compOk) motivo = 'Adjunta la foto o captura de tu comprobante de pago.';
+
+      const ok = hasDraws && hasCuenta && nomOk && waCheck.ok && compOk;
+      btn.disabled = !ok;
+      if (ok) {
+        btn.className = 'w-full h-14 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-base flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/25 active:scale-95 transition cursor-pointer';
+        hint.classList.add('hidden');
+      } else {
+        btn.className = 'w-full h-14 rounded-2xl bg-slate-300 text-slate-500 font-black text-base flex items-center justify-center gap-2 transition cursor-not-allowed opacity-75';
+        hint.textContent = motivo;
+        hint.classList.remove('hidden');
+      }
+    }
+
+    async function enviarPedidoOnline() {
+      const s = Shop.sorteos[parseInt(document.getElementById('sel-sorteo').value, 10) || 0];
+      const p = s && s.paquetes[parseInt(document.getElementById('sel-paquete').value, 10) || 0];
+      const cta = Shop.tienda.cuentas[Shop.selectedAccountIdx];
+      const waCheck = normalizarYValidarWhatsApp(document.getElementById('inp-wa').value || '');
+      if (!s || !p || !cta || !waCheck.ok || !Shop.compBase64) return;
+
+      const btn = document.getElementById('btn-enviar-pedido');
+      const orig = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="loader"></span> Enviando comprobante...';
+
+      try {
+        const payload = {
+          codigoOrg: ORG_CODE,
+          origen: 'WEB',
+          fechaBingo: s.fechaBingo,
+          cantidad: p.cantidad,
+          numPaquetes: Shop.multi,
+          clienteNombre: document.getElementById('inp-nombre').value.trim(),
+          clienteTelefono: waCheck.clean,
+          numerosSuerte: document.getElementById('inp-suerte').value.trim(),
+          metodoPago: cta.entidad,
+          referenciaPago: document.getElementById('inp-ref').value.trim(),
+          comprobanteBase64: Shop.compBase64,
+          comprobanteMime: Shop.compMime
+        };
+
+        const r = await window.BingoApi.call('apiCrearPedidoOnlinePublico', payload);
+        if (r && r.success) {
+          Shop.lastPedidoId = r.pedidoId;
+          Shop.lastWaClean = waCheck.clean;
+          try {
+            localStorage.setItem('bingopro_last_order_' + ORG_CODE, JSON.stringify({ pedidoId: r.pedidoId, wa: waCheck.clean }));
+          } catch (_) {}
+
+          const mon = Shop.org ? Shop.org.moneda : '$';
+          document.getElementById('ok-pedido-id').textContent = r.pedidoId;
+          document.getElementById('ok-sorteo').textContent = s.fechaBingo;
+          document.getElementById('ok-cartones').textContent = `${r.totalCartones} cartones`;
+          document.getElementById('ok-monto').textContent = `${mon}${Number(r.montoEsperado).toFixed(2)}`;
+
+          const btnNotify = document.getElementById('ok-btn-wa-notify');
+          const waOrg = String(r.whatsappSoporte || Shop.tienda.whatsappSoporte || '').replace(/\D/g, '');
+          if (waOrg) {
+            const txt = `Hola ${Shop.org.nombre}, acabo de enviar el pedido *${r.pedidoId}* (${r.totalCartones} cartones para el ${s.fechaBingo} · ${mon}${Number(r.montoEsperado).toFixed(2)}) con mi comprobante de pago. Mi nombre es ${payload.clienteNombre}.`;
+            btnNotify.href = `https://api.whatsapp.com/send?phone=${waOrg}&text=${encodeURIComponent(txt)}`;
+            btnNotify.classList.remove('hidden');
+          } else {
+            btnNotify.classList.add('hidden');
+          }
+
+          document.getElementById('state-shop').classList.add('hidden');
+          document.getElementById('state-success').classList.remove('hidden');
+          window.scrollTo(0, 0);
+        } else {
+          showT(r ? r.message : 'No se pudo enviar tu pedido.', true);
+          btn.innerHTML = orig;
+          validarFormularioCompra();
+        }
+      } catch (err) {
+        showT('Error de conexión enviando el pedido. Intenta nuevamente.', true);
+        btn.innerHTML = orig;
+        validarFormularioCompra();
+      }
+    }
+
+    function hacerOtroPedido() {
+      quitarComprobante();
+      document.getElementById('inp-ref').value = '';
+      document.getElementById('inp-suerte').value = '';
+      document.getElementById('state-success').classList.add('hidden');
+      document.getElementById('state-shop').classList.remove('hidden');
+      validarFormularioCompra();
+    }
+
+    function abrirModalConsultarPedido(usarUltimo = false) {
+      if (usarUltimo && Shop.lastPedidoId) {
+        document.getElementById('q-pedido-id').value = Shop.lastPedidoId;
+        document.getElementById('q-pedido-wa').value = Shop.lastWaClean;
+      } else {
+        try {
+          const saved = JSON.parse(localStorage.getItem('bingopro_last_order_' + ORG_CODE) || 'null');
+          if (saved) {
+            if (!document.getElementById('q-pedido-id').value) document.getElementById('q-pedido-id').value = saved.pedidoId || '';
+            if (!document.getElementById('q-pedido-wa').value) document.getElementById('q-pedido-wa').value = saved.wa || '';
+          }
+        } catch (_) {}
+      }
+      document.getElementById('q-resultado').classList.add('hidden');
+      const m = document.getElementById('modal-consulta');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function cerrarModalConsultarPedido() {
+      const m = document.getElementById('modal-consulta');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    async function ejecutarConsultaPedido() {
+      const pid = document.getElementById('q-pedido-id').value.trim().toUpperCase();
+      const wa = document.getElementById('q-pedido-wa').value.trim();
+      const box = document.getElementById('q-resultado');
+      if (!pid || !wa) return showT('Ingresa tu código de pedido y WhatsApp.', true);
+
+      const btn = document.getElementById('btn-q-buscar');
+      const orig = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = 'Buscando...';
+      try {
+        const r = await window.BingoApi.call('apiConsultarEstadoPedidoPublico', ORG_CODE, pid, wa);
+        box.classList.remove('hidden');
+        if (r && r.success && r.pedido) {
+          const p = r.pedido;
+          const mon = Shop.org ? Shop.org.moneda : '$';
+          if (p.estado === 'APROBADO') {
+            box.className = 'p-4 rounded-2xl border-2 border-emerald-300 bg-emerald-50 text-emerald-950 text-xs space-y-2';
+            box.innerHTML = `
+              <div class="font-black text-sm text-emerald-700">✅ PEDIDO APROBADO</div>
+              <div><b>Sorteo:</b> ${p.fechaBingo}</div>
+              <div><b>Cartones (${p.totalCartones}):</b> <span class="font-mono font-black">${p.cartonesIds || 'Asignados'}</span></div>
+              ${p.urlPdf ? `<a href="${p.urlPdf}" target="_blank" rel="noopener noreferrer" class="mt-2 w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow"><i class="fa-solid fa-file-pdf"></i> Descargar mis Cartones PDF</a>` : '<div class="text-[11px] font-semibold">Tus cartones fueron enviados a tu WhatsApp.</div>'}
+            `;
+          } else if (p.estado === 'RECHAZADO') {
+            box.className = 'p-4 rounded-2xl border-2 border-red-300 bg-red-50 text-red-950 text-xs space-y-1.5';
+            box.innerHTML = `
+              <div class="font-black text-sm text-red-700">❌ PEDIDO RECHAZADO</div>
+              <div><b>Motivo:</b> ${p.motivoRechazo || 'Comprobante no verificado'}</div>
+              <div class="text-[11px]">Si crees que es un error, contacta al organizador.</div>
+            `;
+          } else {
+            box.className = 'p-4 rounded-2xl border-2 border-amber-300 bg-amber-50 text-amber-950 text-xs space-y-1.5';
+            box.innerHTML = `
+              <div class="font-black text-sm text-amber-700">⏳ PENDIENTE DE VERIFICACIÓN</div>
+              <div><b>Sorteo:</b> ${p.fechaBingo} (${p.totalCartones} cartones · ${mon}${Number(p.montoEsperado).toFixed(2)})</div>
+              <div class="text-[11px]">El administrador está revisando tu comprobante. Recibirás tu PDF por WhatsApp en cuanto se confirme.</div>
+            `;
+          }
+        } else {
+          box.className = 'p-3.5 rounded-2xl border border-red-200 bg-red-50 text-red-700 text-xs font-bold text-center';
+          box.textContent = r ? r.message : 'Pedido no encontrado.';
+        }
+      } catch (e) {
+        showT('Error consultando pedido.', true);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', cargarTienda);
+  </script>
+</body>
+</html>
