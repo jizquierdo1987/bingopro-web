@@ -5,19 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>BingoPro · Plataforma Multi-SaaS</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="./config.js?v=1797862889140"></script>
-    <script src="./api.js?v=1797862889140"></script>
-    <script src="./mfa-ui.js?v=1797862889140"></script>
-    <script src="./digital-a4-studio.js?v=1797862889140"></script>
+    <script src="./config.js?v=1797865008594"></script>
+    <script src="./api.js?v=1797865008594"></script>
+    <script src="./mfa-ui.js?v=1797865008594"></script>
+    <script src="./digital-a4-studio.js?v=1797865008594"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
-    <script src="./studio-presets.js?v=1797862889140"></script>
-    <script src="./studio-editor.js?v=1797862889140"></script>
+    <script src="./studio-presets.js?v=1797865008594"></script>
+    <script src="./studio-editor.js?v=1797865008594"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="icon" type="image/png" href="./favicon.png?v=1797862889140">
-    <link rel="apple-touch-icon" href="./favicon.png?v=1797862889140">
-    <link rel="stylesheet" href="./styles.css?v=1797862889140">
+    <link rel="icon" type="image/png" href="./favicon.png?v=1797865008594">
+    <link rel="apple-touch-icon" href="./favicon.png?v=1797865008594">
+    <link rel="stylesheet" href="./styles.css?v=1797865008594">
 </head>
 <body class="bg-gray-200 text-gray-800 antialiased">
     
@@ -367,7 +367,7 @@
                         <div id="modo-rapido">
                             <input type="tel" id="r-tel" inputmode="tel" autocomplete="off" oninput="validarInputWhatsAppUI('r-tel', 'r-tel-status')" placeholder="WhatsApp (Ej: 0999017093 o 593999017093)">
                             <div id="r-tel-status" class="hidden text-[11px] font-bold -mt-2 mb-3 px-2 py-1 rounded-lg"></div>
-                            <input type="text" id="r-nom" placeholder="Nombre completo del cliente">
+                            <input type="text" id="r-nom" autocomplete="off" oninput="actualizarEstadoBotonVender()" placeholder="Nombre completo del cliente">
                         </div>
                         
                         <div id="modo-buscar" class="hidden">
@@ -383,9 +383,12 @@
                             <div id="b-sel-wa-warn" class="hidden mt-2 text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></div>
                         </div>
                     </div>
-                    <button onclick="vender()" id="b-vender" class="w-full bg-green-500 hover:bg-green-600 text-white font-black h-14 rounded-2xl shadow-lg mt-2 text-lg flex items-center justify-center gap-2 transition">
+                    <button onclick="vender()" id="b-vender" disabled class="w-full bg-gray-300 text-gray-500 font-black h-14 rounded-2xl mt-2 text-lg flex items-center justify-center gap-2 transition cursor-not-allowed opacity-70">
                         <i class="fa-brands fa-whatsapp text-2xl"></i> Generar PDF
                     </button>
+                    <p id="vender-req-hint" class="text-[11px] font-semibold text-gray-400 text-center mt-2">
+                        Completa sorteo, paquete, WhatsApp válido y nombre para habilitar el envío.
+                    </p>
                 </div>
 
             </div>
@@ -1870,8 +1873,8 @@
         </div>
     </div>
 
-    <script src="./app.js?v=2"></script>
-    <script src="./imprenta.js?v=1797862889140"></script>
-    <script src="./verificador.js?v=1797862889140"></script>
+    <script src="./app.js?v=3"></script>
+    <script src="./imprenta.js?v=1797865008594"></script>
+    <script src="./verificador.js?v=1797865008594"></script>
 </body>
 </html>

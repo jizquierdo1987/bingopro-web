@@ -1019,6 +1019,16 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
                 nota = 'Corregido (se quitó el 0)';
             }
 
+            if (digits.startsWith('09')) {
+                if (digits.length < 10) {
+                    const faltan = 10 - digits.length;
+                    return { ok: false, clean: digits, msg: `Falta${faltan === 1 ? '' : 'n'} ${faltan} dígito${faltan === 1 ? '' : 's'} (tiene ${digits.length}/10 para celular Ecuador).` };
+                }
+                if (digits.length > 10) {
+                    const sobran = digits.length - 10;
+                    return { ok: false, clean: digits, msg: `Sobra${sobran === 1 ? '' : 'n'} ${sobran} dígito${sobran === 1 ? '' : 's'} (tiene ${digits.length}, celular Ecuador es 10 dígitos).` };
+                }
+            }
             if (digits.startsWith('0')) {
                 return { ok: false, clean: digits, msg: 'Quita el 0 inicial o escribe el celular de 10 dígitos (Ej: 0999017093).' };
             }
@@ -1053,6 +1063,57 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
             return d ? '+' + d : '';
         }
 
+        function actualizarEstadoBotonVender() {
+            const b = document.getElementById('b-vender');
+            const hint = document.getElementById('vender-req-hint');
+            if (!b || _ventaEnProceso) return;
+
+            const f = (document.getElementById('s-fecha')?.value || '').trim();
+            const p = (document.getElementById('s-paquete')?.value || '').trim();
+            const sorteoOk = Boolean(f && p);
+
+            let destOk = false;
+            let motivo = '';
+
+            if (!f) motivo = 'Selecciona un sorteo para continuar.';
+            else if (!p) motivo = 'Selecciona el paquete de cartones.';
+
+            if (App.modo == 1) {
+                const rawTel = document.getElementById('r-tel')?.value || '';
+                const nomW = (document.getElementById('r-nom')?.value || '').trim();
+                const waRes = normalizarYValidarWhatsApp(rawTel);
+                const nomOk = nomW.length >= 2;
+                destOk = waRes.ok && nomOk;
+                if (!motivo) {
+                    if (!rawTel.trim()) motivo = 'Ingresa el número de WhatsApp del cliente.';
+                    else if (!waRes.ok) motivo = 'Corrige el número de WhatsApp antes de generar el PDF.';
+                    else if (!nomOk) motivo = 'Ingresa el nombre completo del destinatario.';
+                }
+            } else {
+                const cliOk = Boolean(App.cli);
+                const waRes = cliOk ? normalizarYValidarWhatsApp(App.cli.telefono || '') : { ok: false };
+                destOk = cliOk && waRes.ok;
+                if (!motivo) {
+                    if (!cliOk) motivo = 'Busca y selecciona un cliente guardado.';
+                    else if (!waRes.ok) motivo = 'El WhatsApp de este cliente es inválido. Corrígelo en modo Rápido.';
+                }
+            }
+
+            const listo = sorteoOk && destOk;
+            b.disabled = !listo;
+
+            if (listo) {
+                b.className = 'w-full bg-green-500 hover:bg-green-600 text-white font-black h-14 rounded-2xl shadow-lg mt-2 text-lg flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer';
+                if (hint) hint.classList.add('hidden');
+            } else {
+                b.className = 'w-full bg-gray-300 text-gray-500 font-black h-14 rounded-2xl mt-2 text-lg flex items-center justify-center gap-2 transition cursor-not-allowed opacity-70';
+                if (hint) {
+                    hint.textContent = motivo || 'Completa todos los datos correctamente para habilitar.';
+                    hint.classList.remove('hidden');
+                }
+            }
+        }
+
         function validarInputWhatsAppUI(inputId, statusId) {
             const inp = document.getElementById(inputId);
             const st = document.getElementById(statusId);
@@ -1060,6 +1121,7 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
             const val = inp.value.trim();
             if (!val) {
                 st.classList.add('hidden');
+                if (inputId === 'r-tel') actualizarEstadoBotonVender();
                 return;
             }
             const res = normalizarYValidarWhatsApp(val);
@@ -1071,6 +1133,7 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
                 st.className = 'text-[11px] font-bold -mt-2 mb-3 px-2.5 py-1 rounded-xl bg-red-50 text-red-700 border border-red-200';
                 st.textContent = `❌ ${res.msg}`;
             }
+            if (inputId === 'r-tel') actualizarEstadoBotonVender();
         }
 
         function construirMensajeWhatsAppVenta(nomW, fechaStr, horaStr, linkCarton) {
@@ -1298,14 +1361,17 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
             for(let i=0; i<fechas.length; i++) {
                 s.innerHTML += '<option value="' + fechas[i] + '">' + fechas[i] + '</option>';
             }
+            actualizarEstadoBotonVender();
         }
         
         function updPaq() { 
             const f = document.getElementById('s-fecha').value; 
             const sp = document.getElementById('s-paquete'); 
             if(!f) { 
+                sp.value = '';
                 sp.classList.add('hidden'); 
                 document.getElementById('div-multi-pack').style.display='none'; 
+                actualizarEstadoBotonVender();
                 return; 
             } 
             sp.innerHTML = '<option value="">-- Paquete --</option>'; 
@@ -1314,13 +1380,15 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
                 sp.innerHTML += '<option value="' + paquetes[i] + '">' + paquetes[i] + ' Cartones</option>';
             }
             sp.classList.remove('hidden'); 
+            actualizarEstadoBotonVender();
         }
         
         function calcTotalCartones() {
             let p = parseInt(document.getElementById('s-paquete').value) || 0;
             let m = parseInt(document.getElementById('s-multi').value) || 1;
-            if(p > 0) document.getElementById('div-multi-pack').style.display = 'block';
+            document.getElementById('div-multi-pack').style.display = p > 0 ? 'block' : 'none';
             document.getElementById('total-cartones-text').textContent = p * m;
+            actualizarEstadoBotonVender();
         }
         
         function modPaq(val) {
@@ -1335,6 +1403,7 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
             document.getElementById('btn-m2').className = m==2 ? 'tab-btn tab-active' : 'tab-btn tab-inactive'; 
             document.getElementById('modo-rapido').style.display = m==1 ? 'block' : 'none'; 
             document.getElementById('modo-buscar').style.display = m==2 ? 'block' : 'none'; 
+            actualizarEstadoBotonVender();
         }
         
         async function buscarC() { 
@@ -1372,6 +1441,7 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
                                 warnEl.classList.add('hidden');
                             }
                         }
+                        actualizarEstadoBotonVender();
                     };
                     div.appendChild(d); 
                 }
@@ -1382,6 +1452,7 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
             App.cli = null; 
             document.getElementById('b-sel').classList.add('hidden');
             document.getElementById('b-sel-wa-warn')?.classList.add('hidden');
+            actualizarEstadoBotonVender();
         }
         
         async function guardarC() {
@@ -1571,8 +1642,8 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
                 showT(msgError, true);
                 b.innerHTML = o;
                 b.style.background = '';
-                b.disabled = false;
                 _ventaEnProceso = false;
+                actualizarEstadoBotonVender();
             };
 
             try {
@@ -1630,8 +1701,8 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
 
                     b.innerHTML = o;
                     b.style.background = '';
-                    b.disabled = false;
                     _ventaEnProceso = false;
+                    actualizarEstadoBotonVender();
 
                     abrirModalPostDespacho({
                         trx: r.trx,
@@ -1650,8 +1721,8 @@ async function cambiarEstadoOrg(codigo, nuevoEstado) {
                 } else {
                     showT(r ? r.message : 'Error al vender', true);
                     b.innerHTML = o;
-                    b.disabled = false;
                     _ventaEnProceso = false;
+                    actualizarEstadoBotonVender();
                 }
             } catch (e) {
                 await revertirSiFalla('Error al procesar la venta: ' + (e && e.message ? e.message : 'Conexión interrumpida'));
