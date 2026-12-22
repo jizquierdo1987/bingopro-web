@@ -285,6 +285,14 @@
       setTimeout(() => { t.style.display = 'none'; }, 3600);
     }
 
+    function escHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
     function toggleTheme() {
       const isDark = document.body.classList.toggle('theme-dark');
       localStorage.setItem('bingoProTheme', isDark ? 'dark' : 'light');
@@ -483,10 +491,23 @@
             </div>
 
             <div class="mt-2.5 pt-2.5 border-t border-slate-200/70 text-xs space-y-1">
-              ${c.numero ? `<div class="flex items-center justify-between gap-2"><span class="text-slate-500 muted-txt font-semibold">N.° Cuenta:</span><span class="font-mono font-black text-sm">${c.numero}</span></div>` : ''}
-              ${c.titular ? `<div class="flex items-center justify-between gap-2"><span class="text-slate-500 muted-txt font-semibold">Titular:</span><span class="font-bold text-right">${c.titular}</span></div>` : ''}
-              ${c.identificacion ? `<div class="flex items-center justify-between gap-2"><span class="text-slate-500 muted-txt font-semibold">Cédula / RUC:</span><span class="font-mono font-bold">${c.identificacion}</span></div>` : ''}
-              ${c.nota ? `<p class="text-[11px] text-slate-500 muted-txt pt-0.5">${c.nota}</p>` : ''}
+              ${c.numero ? `<div class="flex items-center justify-between gap-2"><span class="text-slate-500 muted-txt font-semibold">${c.tipo.toLowerCase().includes('paypal') ? 'Correo PayPal:' : (c.tipo.toLowerCase().includes('billetera') ? 'Celular / Usuario:' : 'N.° Cuenta:')}</span><span class="font-mono font-black text-sm">${escHtml(c.numero)}</span></div>` : ''}
+              ${c.titular ? `<div class="flex items-center justify-between gap-2"><span class="text-slate-500 muted-txt font-semibold">Titular:</span><span class="font-bold text-right">${escHtml(c.titular)}</span></div>` : ''}
+              ${c.identificacion ? `<div class="flex items-center justify-between gap-2"><span class="text-slate-500 muted-txt font-semibold">Cédula / RUC:</span><span class="font-mono font-bold">${escHtml(c.identificacion)}</span></div>` : ''}
+              ${c.nota ? `<p class="text-[11px] text-slate-500 muted-txt pt-0.5">${escHtml(c.nota)}</p>` : ''}
+              ${c.qrUrl ? `
+            <div onclick="event.stopPropagation()" class="mt-2.5 p-2.5 rounded-xl bg-white border border-indigo-200 flex items-center gap-3">
+              <a href="${escHtml(c.qrUrl)}" target="_blank" rel="noopener noreferrer" class="shrink-0" title="Ver QR en grande">
+                <img src="${escHtml(c.qrUrl)}" alt="QR ${escHtml(c.entidad)}" class="w-20 h-20 object-contain rounded-lg border border-slate-200 bg-white p-1">
+              </a>
+              <div class="text-[11px] space-y-1.5 min-w-0">
+                <div class="font-black text-indigo-900">Escanea o paga desde galería</div>
+                <p class="text-slate-500 leading-snug">Guarda el QR y cárgalo en DeUna o tu app bancaria.</p>
+                <a href="${escHtml(c.qrDownloadUrl || c.qrUrl)}" target="_blank" rel="noopener noreferrer" download class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px]">
+                  <i class="fa-solid fa-download"></i> Descargar QR
+                </a>
+              </div>
+            </div>` : ''}
             </div>
 
             <div class="flex flex-wrap gap-2 mt-2.5">
@@ -610,6 +631,7 @@
           clienteTelefono: waCheck.clean,
           numerosSuerte: document.getElementById('inp-suerte').value.trim(),
           metodoPago: cta.entidad,
+          cuentaId: cta.id || '',
           referenciaPago: document.getElementById('inp-ref').value.trim(),
           comprobanteBase64: Shop.compBase64,
           comprobanteMime: Shop.compMime

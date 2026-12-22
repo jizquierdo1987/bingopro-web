@@ -14,7 +14,10 @@
     pedidos: [],
     filtroEstado: 'PENDIENTE',
     pedidoRechazandoId: null,
-    editCuentaIdx: -1
+    editCuentaIdx: -1,
+    ncQrBase64: '',
+    ecQrBase64: '',
+    ecClearQr: false
   };
 
   function getAppRef() {
@@ -177,6 +180,21 @@
                 </div>
                 <input type="url" id="to-nc-link" placeholder="Link de pago opcional (Ej: https://paypal.me/...)" class="!mb-0 !h-9 text-xs bg-white">
                 <input type="text" id="to-nc-nota" placeholder="Nota corta opcional (Ej: Enviar captura legible)" class="!mb-0 !h-9 text-xs bg-white">
+                <div class="p-2.5 rounded-xl bg-white border border-indigo-200 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-black uppercase text-indigo-900 flex items-center gap-1">
+                      <i class="fa-solid fa-qrcode text-indigo-600"></i> Imagen QR de Cobro (DeUna / Banco)
+                    </span>
+                    <button type="button" id="to-nc-qr-clear" onclick="window.BingoTiendaOnline.quitarQrFormulario('to-nc')" class="hidden text-[10px] font-bold text-red-600 hover:underline">Quitar QR</button>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <input type="file" id="to-nc-qr-file" accept="image/*" class="hidden" onchange="window.BingoTiendaOnline.seleccionarQrCuenta(this, 'to-nc')">
+                    <button type="button" onclick="document.getElementById('to-nc-qr-file').click()" class="flex-1 h-9 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold text-[11px] flex items-center justify-center gap-1.5 transition">
+                      <i class="fa-solid fa-cloud-arrow-up"></i> <span id="to-nc-qr-lbl">Subir captura del QR (Opcional)</span>
+                    </button>
+                    <img id="to-nc-qr-prev" alt="QR" class="hidden w-11 h-11 object-contain rounded-lg border border-indigo-200 bg-white p-0.5 shrink-0">
+                  </div>
+                </div>
                 <div id="to-nc-multi-box" class="hidden p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1.5">
                   <div class="text-[10px] font-black uppercase text-emerald-800 flex items-center gap-1">
                     <i class="fa-solid fa-user-shield"></i> Aprobador WhatsApp de esta cuenta (Plus)
@@ -353,6 +371,27 @@
               <input type="text" id="to-ec-nota" placeholder="Ej: Enviar captura legible" class="!mb-0 !h-10 text-xs bg-white">
             </div>
 
+            <div class="p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-black uppercase text-indigo-900 flex items-center gap-1.5">
+                  <i class="fa-solid fa-qrcode text-indigo-600"></i> Imagen QR de Cobro (DeUna / Banco)
+                </span>
+                <button type="button" id="to-ec-qr-clear" onclick="window.BingoTiendaOnline.quitarQrFormulario('to-ec')" class="hidden text-[10px] font-bold text-red-600 hover:underline">
+                  Quitar QR
+                </button>
+              </div>
+              <div class="flex items-center gap-3">
+                <img id="to-ec-qr-prev" alt="QR de cobro" class="hidden w-16 h-16 object-contain rounded-xl border border-indigo-200 bg-white p-1 shrink-0 shadow-sm">
+                <div class="flex-1 space-y-1">
+                  <input type="file" id="to-ec-qr-file" accept="image/*" class="hidden" onchange="window.BingoTiendaOnline.seleccionarQrCuenta(this, 'to-ec')">
+                  <button type="button" onclick="document.getElementById('to-ec-qr-file').click()" class="w-full h-9 rounded-xl bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-300 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+                    <i class="fa-solid fa-cloud-arrow-up"></i> <span id="to-ec-qr-lbl">Subir / Cambiar imagen QR</span>
+                  </button>
+                  <p class="text-[10px] text-indigo-800 leading-snug">El bot enviará esta imagen en WhatsApp y se mostrará en la tienda web para pagar desde galería.</p>
+                </div>
+              </div>
+            </div>
+
             <div id="to-ec-multi-box" class="hidden p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-[11px] font-black uppercase text-emerald-900 flex items-center gap-1.5">
@@ -457,6 +496,7 @@
           </div>
           ${c.titular ? `<div class="text-[11px] text-gray-500">Titular: ${escHtml(c.titular)}${c.identificacion ? ' · ID: ' + escHtml(c.identificacion) : ''}</div>` : ''}
           ${c.link ? `<div class="text-[10px] text-blue-600 truncate">${escHtml(c.link)}</div>` : ''}
+          ${(c.qrUrl || c.qrFileId) ? `<div class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-900 text-[10px] font-bold mr-1"><i class="fa-solid fa-qrcode"></i> QR de cobro activo</div>` : ''}
           ${badgeApr}
         </div>
         <div class="flex flex-col gap-1 shrink-0">
@@ -467,6 +507,80 @@
     }).join('');
   }
 
+  function compressQrImageFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('No se pudo leer la imagen del QR.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Formato de imagen inválido. Usa PNG o JPG.'));
+        img.onload = () => {
+          const maxDim = 760;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+            else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          // Fondo blanco sólido para garantizar contraste al escanear QR transparentes
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.9));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function seleccionarQrCuenta(inputEl, prefix) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const lbl = document.getElementById(prefix + '-qr-lbl');
+    const prev = document.getElementById(prefix + '-qr-prev');
+    const clr = document.getElementById(prefix + '-qr-clear');
+    const origTxt = lbl ? lbl.textContent : '';
+    if (lbl) lbl.textContent = 'Optimizando QR...';
+    try {
+      const dataUrl = await compressQrImageFile(file);
+      if (prefix === 'to-nc') {
+        StoreState.ncQrBase64 = dataUrl;
+      } else {
+        StoreState.ecQrBase64 = dataUrl;
+        StoreState.ecClearQr = false;
+      }
+      if (prev) { prev.src = dataUrl; prev.classList.remove('hidden'); }
+      if (clr) clr.classList.remove('hidden');
+      if (lbl) lbl.textContent = '✅ QR listo (pulsa Guardar)';
+    } catch (e) {
+      if (lbl) lbl.textContent = origTxt || 'Subir captura del QR';
+      window.showT(e.message || 'No se pudo cargar la imagen QR.', true);
+    } finally {
+      inputEl.value = '';
+    }
+  }
+
+  function quitarQrFormulario(prefix) {
+    const prev = document.getElementById(prefix + '-qr-prev');
+    const clr = document.getElementById(prefix + '-qr-clear');
+    const lbl = document.getElementById(prefix + '-qr-lbl');
+    if (prefix === 'to-nc') {
+      StoreState.ncQrBase64 = '';
+      if (lbl) lbl.textContent = 'Subir captura del QR (Opcional)';
+    } else {
+      StoreState.ecQrBase64 = '';
+      StoreState.ecClearQr = true;
+      if (lbl) lbl.textContent = 'Subir imagen QR (eliminado)';
+    }
+    if (prev) { prev.src = ''; prev.classList.add('hidden'); }
+    if (clr) clr.classList.add('hidden');
+  }
+
   function toggleFormNuevaCuenta(forceState) {
     const box = document.getElementById('to-form-cuenta');
     if (!box) return;
@@ -474,6 +588,8 @@
     else box.classList.toggle('hidden');
     if (!box.classList.contains('hidden')) {
       adaptarCamposTipoCuenta('to-nc');
+    } else {
+      quitarQrFormulario('to-nc');
     }
   }
 
@@ -494,9 +610,11 @@
       identificacion: (document.getElementById('to-nc-id')?.value || '').trim(),
       link: link,
       nota: (document.getElementById('to-nc-nota')?.value || '').trim(),
+      qrBase64: StoreState.ncQrBase64 || '',
       whatsappAprobador: hasMultiAprobador() ? (document.getElementById('to-nc-wa-aprob')?.value || '').replace(/\D/g, '') : '',
       responsable: hasMultiAprobador() ? (document.getElementById('to-nc-responsable')?.value || '').trim() : ''
     });
+    quitarQrFormulario('to-nc');
 
     ['to-nc-entidad', 'to-nc-tipocuenta', 'to-nc-numero', 'to-nc-titular', 'to-nc-id', 'to-nc-link', 'to-nc-nota', 'to-nc-wa-aprob', 'to-nc-responsable'].forEach(id => {
       const el = document.getElementById(id);
@@ -587,6 +705,21 @@
 
     adaptarCamposTipoCuenta('to-ec');
 
+    StoreState.ecQrBase64 = '';
+    StoreState.ecClearQr = false;
+    const ecPrev = document.getElementById('to-ec-qr-prev');
+    const ecClr = document.getElementById('to-ec-qr-clear');
+    const ecLbl = document.getElementById('to-ec-qr-lbl');
+    if (c.qrUrl) {
+      if (ecPrev) { ecPrev.src = c.qrUrl; ecPrev.classList.remove('hidden'); }
+      if (ecClr) ecClr.classList.remove('hidden');
+      if (ecLbl) ecLbl.textContent = 'Cambiar imagen QR';
+    } else {
+      if (ecPrev) { ecPrev.src = ''; ecPrev.classList.add('hidden'); }
+      if (ecClr) ecClr.classList.add('hidden');
+      if (ecLbl) ecLbl.textContent = 'Subir imagen QR de cobro';
+    }
+
     const multiBox = document.getElementById('to-ec-multi-box');
     if (multiBox) multiBox.classList.toggle('hidden', !hasMultiAprobador());
 
@@ -650,7 +783,7 @@
       respClean = waClean ? (document.getElementById('to-ec-responsable')?.value || '').trim() : '';
     }
 
-    StoreState.config.cuentas[idx] = Object.assign({}, c, {
+    const updatedCuenta = Object.assign({}, c, {
       tipo,
       entidad,
       tipoCuenta: tipo === 'PayPal' ? '' : tipoCuenta,
@@ -662,6 +795,19 @@
       whatsappAprobador: waClean,
       responsable: respClean
     });
+    if (StoreState.ecClearQr) {
+      updatedCuenta.clearQr = true;
+      updatedCuenta.qrBase64 = '';
+      updatedCuenta.qrFileId = '';
+      updatedCuenta.qrUrl = '';
+      updatedCuenta.qrDownloadUrl = '';
+    } else if (StoreState.ecQrBase64) {
+      updatedCuenta.qrBase64 = StoreState.ecQrBase64;
+      updatedCuenta.clearQr = false;
+    }
+    StoreState.config.cuentas[idx] = updatedCuenta;
+    StoreState.ecQrBase64 = '';
+    StoreState.ecClearQr = false;
 
     cerrarModalEditarCuenta();
     renderListaCuentas();
@@ -1137,6 +1283,8 @@
     guardarEdicionCuenta,
     usarAdminPrincipalEnModal,
     adaptarCamposTipoCuenta,
+    seleccionarQrCuenta,
+    quitarQrFormulario,
     verComprobante,
     cerrarModalComprobante,
     aprobarPedido,
