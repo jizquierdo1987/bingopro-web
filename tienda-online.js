@@ -13,7 +13,8 @@
     },
     pedidos: [],
     filtroEstado: 'PENDIENTE',
-    pedidoRechazandoId: null
+    pedidoRechazandoId: null,
+    editCuentaIdx: -1
   };
 
   function getAppRef() {
@@ -158,7 +159,7 @@
               <!-- Formulario inline para agregar cuenta -->
               <div id="to-form-cuenta" class="hidden p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-2">
                 <div class="grid grid-cols-2 gap-2">
-                  <select id="to-nc-tipo" class="!mb-0 !h-9 text-xs font-bold bg-white">
+                  <select id="to-nc-tipo" onchange="window.BingoTiendaOnline.adaptarCamposTipoCuenta('to-nc')" class="!mb-0 !h-9 text-xs font-bold bg-white">
                     <option value="Banco Local">🏦 Banco Local</option>
                     <option value="Billetera Digital">📱 DeUna / PeiGo / Billetera</option>
                     <option value="PayPal">💳 PayPal</option>
@@ -284,6 +285,109 @@
           </div>
         </div>
       </div>
+
+      <!-- MODAL PROFESIONAL: EDITAR CUENTA Y APROBADOR -->
+      <div id="to-modal-cuenta" class="fixed inset-0 z-[96] hidden bg-slate-950/75 backdrop-blur-sm items-center justify-center p-4" onclick="if(event.target===this) window.BingoTiendaOnline.cerrarModalEditarCuenta()">
+        <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl">
+          <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-sm">
+                <i class="fa-solid fa-building-columns"></i>
+              </div>
+              <div>
+                <h4 class="font-black text-sm leading-tight">Editar Cuenta de Cobro</h4>
+                <p id="to-ec-sub" class="text-[11px] text-slate-300">Actualiza los datos bancarios y aprobador asignado</p>
+              </div>
+            </div>
+            <button type="button" onclick="window.BingoTiendaOnline.cerrarModalEditarCuenta()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition">✕</button>
+          </div>
+
+          <div class="p-5 space-y-3 max-h-[75vh] overflow-y-auto">
+            <div id="to-ec-error" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold"></div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Tipo de método</label>
+                <select id="to-ec-tipo" onchange="window.BingoTiendaOnline.adaptarCamposTipoCuenta('to-ec')" class="!mb-0 !h-10 text-xs font-bold bg-slate-50">
+                  <option value="Banco Local">🏦 Banco Local</option>
+                  <option value="Billetera Digital">📱 DeUna / PeiGo / Billetera</option>
+                  <option value="PayPal">💳 PayPal</option>
+                  <option value="Otro">💵 Otro método</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Entidad / Banco *</label>
+                <input type="text" id="to-ec-entidad" placeholder="Ej: Banco Pichincha" class="!mb-0 !h-10 text-xs font-bold bg-white">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div id="to-ec-tipocuenta-wrap">
+                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Tipo de cuenta</label>
+                <input type="text" id="to-ec-tipocuenta" placeholder="Ahorros / Corriente" class="!mb-0 !h-10 text-xs bg-white">
+              </div>
+              <div id="to-ec-numero-wrap">
+                <label id="to-ec-numero-lbl" class="block text-[10px] font-black uppercase text-slate-500 mb-1">N.° Cuenta / Celular</label>
+                <input type="text" id="to-ec-numero" placeholder="N.° Cuenta o Celular" class="!mb-0 !h-10 text-xs font-mono font-bold bg-white">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Titular</label>
+                <input type="text" id="to-ec-titular" placeholder="Nombre del Titular" class="!mb-0 !h-10 text-xs bg-white">
+              </div>
+              <div id="to-ec-id-wrap">
+                <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Cédula / RUC</label>
+                <input type="text" id="to-ec-id" placeholder="Opcional" class="!mb-0 !h-10 text-xs font-mono bg-white">
+              </div>
+            </div>
+
+            <div>
+              <label id="to-ec-link-lbl" class="block text-[10px] font-black uppercase text-slate-500 mb-1">Link de pago (Opcional)</label>
+              <input type="url" id="to-ec-link" placeholder="https://paypal.me/..." class="!mb-0 !h-10 text-xs bg-white">
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-black uppercase text-slate-500 mb-1">Nota visible para el comprador</label>
+              <input type="text" id="to-ec-nota" placeholder="Ej: Enviar captura legible" class="!mb-0 !h-10 text-xs bg-white">
+            </div>
+
+            <div id="to-ec-multi-box" class="hidden p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-black uppercase text-emerald-900 flex items-center gap-1.5">
+                  <i class="fa-brands fa-whatsapp text-emerald-600 text-sm"></i> Aprobador WhatsApp (Plus)
+                </span>
+                <button type="button" onclick="window.BingoTiendaOnline.usarAdminPrincipalEnModal()" class="text-[10px] font-bold text-emerald-800 hover:underline">
+                  Usar Admin Principal
+                </button>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[10px] font-bold text-emerald-800 mb-1">WhatsApp (con cód. país)</label>
+                  <input type="tel" id="to-ec-wa-aprob" placeholder="Ej: 593984885933" class="!mb-0 !h-10 text-xs font-mono font-bold bg-white">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-emerald-800 mb-1">Alias / Tesorero</label>
+                  <input type="text" id="to-ec-responsable" placeholder="Ej: Carlos - JEP" class="!mb-0 !h-10 text-xs bg-white">
+                </div>
+              </div>
+              <p class="text-[10px] text-emerald-800 leading-snug">
+                Los comprobantes que lleguen a esta cuenta se enviarán directamente a este WhatsApp para aprobar o rechazar. Si queda vacío, se enrutan al Administrador Principal.
+              </p>
+            </div>
+          </div>
+
+          <div class="px-5 py-3.5 bg-slate-50 border-t flex items-center justify-end gap-2">
+            <button type="button" onclick="window.BingoTiendaOnline.cerrarModalEditarCuenta()" class="px-4 h-10 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition">
+              Cancelar
+            </button>
+            <button type="button" onclick="window.BingoTiendaOnline.guardarEdicionCuenta()" class="px-5 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-sm flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-floppy-disk"></i> Guardar Cambios
+            </button>
+          </div>
+        </div>
+      </div>
     `;
   }
 
@@ -356,8 +460,8 @@
           ${badgeApr}
         </div>
         <div class="flex flex-col gap-1 shrink-0">
-          ${multiOn ? `<button type="button" onclick="window.BingoTiendaOnline.editarAprobadorCuenta(${idx})" class="w-8 h-8 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs" title="Asignar / cambiar aprobador WhatsApp"><i class="fa-solid fa-user-pen"></i></button>` : ''}
-          <button type="button" onclick="window.BingoTiendaOnline.eliminarCuenta(${idx})" class="w-8 h-8 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs" title="Eliminar cuenta"><i class="fa-solid fa-trash-can"></i></button>
+          <button type="button" onclick="window.BingoTiendaOnline.abrirModalEditarCuenta(${idx})" class="w-8 h-8 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs transition" title="${multiOn ? 'Editar cuenta y aprobador WhatsApp' : 'Editar datos de la cuenta'}"><i class="fa-solid fa-pen-to-square"></i></button>
+          <button type="button" onclick="window.BingoTiendaOnline.eliminarCuenta(${idx})" class="w-8 h-8 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs transition" title="Eliminar cuenta"><i class="fa-solid fa-trash-can"></i></button>
         </div>
       </div>`;
     }).join('');
@@ -368,6 +472,9 @@
     if (!box) return;
     if (typeof forceState === 'boolean') box.classList.toggle('hidden', !forceState);
     else box.classList.toggle('hidden');
+    if (!box.classList.contains('hidden')) {
+      adaptarCamposTipoCuenta('to-nc');
+    }
   }
 
   function agregarCuentaLista() {
@@ -406,28 +513,157 @@
     guardarConfig(false);
   }
 
-  function editarAprobadorCuenta(idx) {
-    if (!hasMultiAprobador()) return;
+  function adaptarCamposTipoCuenta(prefix) {
+    const tipo = document.getElementById(prefix + '-tipo')?.value || 'Banco Local';
+    const inpEnt = document.getElementById(prefix + '-entidad');
+    const inpTipoC = document.getElementById(prefix + '-tipocuenta');
+    const inpNum = document.getElementById(prefix + '-numero');
+    const inpId = document.getElementById(prefix + '-id');
+    const inpLink = document.getElementById(prefix + '-link');
+
+    const wrapTipoC = document.getElementById(prefix + '-tipocuenta-wrap');
+    const wrapId = document.getElementById(prefix + '-id-wrap');
+    const lblNum = document.getElementById(prefix + '-numero-lbl');
+    const lblLink = document.getElementById(prefix + '-link-lbl');
+
+    if (tipo === 'PayPal') {
+      if (inpEnt) {
+        inpEnt.placeholder = 'Ej: PayPal Oficial';
+        if (!inpEnt.value.trim()) inpEnt.value = 'PayPal';
+      }
+      if (inpNum) inpNum.placeholder = 'Correo PayPal (pagos@...)';
+      if (inpLink) inpLink.placeholder = 'Link PayPal.me (Ej: https://paypal.me/tunombre)';
+      if (inpTipoC) inpTipoC.classList.toggle('hidden', prefix === 'to-nc');
+      if (inpId) inpId.classList.toggle('hidden', prefix === 'to-nc');
+      if (wrapTipoC) wrapTipoC.classList.add('hidden');
+      if (wrapId) wrapId.classList.add('hidden');
+      if (lblNum) lblNum.textContent = 'Correo PayPal';
+      if (lblLink) lblLink.textContent = 'Enlace PayPal.me';
+    } else if (tipo === 'Billetera Digital') {
+      if (inpEnt) inpEnt.placeholder = 'Ej: DeUna / PeiGo / Yape';
+      if (inpTipoC) { inpTipoC.placeholder = 'Tipo (Billetera / QR)'; inpTipoC.classList.remove('hidden'); }
+      if (inpNum) inpNum.placeholder = 'Celular o usuario';
+      if (inpId) { inpId.placeholder = 'Cédula / ID (Opcional)'; inpId.classList.remove('hidden'); }
+      if (inpLink) inpLink.placeholder = 'Link de pago opcional';
+      if (wrapTipoC) wrapTipoC.classList.remove('hidden');
+      if (wrapId) wrapId.classList.remove('hidden');
+      if (lblNum) lblNum.textContent = 'Celular / Usuario';
+      if (lblLink) lblLink.textContent = 'Link de pago (Opcional)';
+    } else {
+      if (inpEnt) inpEnt.placeholder = 'Entidad (Ej: Banco Pichincha)';
+      if (inpTipoC) { inpTipoC.placeholder = 'Tipo (Ahorros / Corriente)'; inpTipoC.classList.remove('hidden'); }
+      if (inpNum) inpNum.placeholder = 'N.° Cuenta o Celular';
+      if (inpId) { inpId.placeholder = 'Cédula / RUC (Opcional)'; inpId.classList.remove('hidden'); }
+      if (inpLink) inpLink.placeholder = 'Link de pago opcional (Ej: https://paypal.me/...)';
+      if (wrapTipoC) wrapTipoC.classList.remove('hidden');
+      if (wrapId) wrapId.classList.remove('hidden');
+      if (lblNum) lblNum.textContent = 'N.° Cuenta / Celular';
+      if (lblLink) lblLink.textContent = 'Link de pago (Opcional)';
+    }
+  }
+
+  function abrirModalEditarCuenta(idx) {
     const c = (StoreState.config.cuentas || [])[idx];
     if (!c) return;
-    const waIn = prompt(
-      `WhatsApp del aprobador para ${c.entidad} (${c.numero || c.titular}) con código de país (ej: 593984885933).\nDéjalo vacío para usar el Administrador Principal:`,
-      c.whatsappAprobador || ''
-    );
-    if (waIn === null) return;
-    const waClean = String(waIn).replace(/\D/g, '');
-    if (waClean && (waClean.length < 10 || waClean.length > 15)) {
-      return window.showT('Número WhatsApp inválido. Incluye código de país (10 a 15 dígitos).', true);
+    StoreState.editCuentaIdx = idx;
+
+    const errBox = document.getElementById('to-ec-error');
+    if (errBox) { errBox.classList.add('hidden'); errBox.textContent = ''; }
+
+    const sub = document.getElementById('to-ec-sub');
+    if (sub) sub.textContent = `${c.entidad || 'Cuenta'}${c.numero ? ' · ' + c.numero : ''}`;
+
+    const setV = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+    setV('to-ec-tipo', c.tipo || 'Banco Local');
+    setV('to-ec-entidad', c.entidad || '');
+    setV('to-ec-tipocuenta', c.tipoCuenta || '');
+    setV('to-ec-numero', c.numero || '');
+    setV('to-ec-titular', c.titular || '');
+    setV('to-ec-id', c.identificacion || '');
+    setV('to-ec-link', c.link || '');
+    setV('to-ec-nota', c.nota || '');
+    setV('to-ec-wa-aprob', c.whatsappAprobador || '');
+    setV('to-ec-responsable', c.responsable || '');
+
+    adaptarCamposTipoCuenta('to-ec');
+
+    const multiBox = document.getElementById('to-ec-multi-box');
+    if (multiBox) multiBox.classList.toggle('hidden', !hasMultiAprobador());
+
+    const m = document.getElementById('to-modal-cuenta');
+    if (m) {
+      m.classList.remove('hidden');
+      m.style.display = 'flex';
     }
+  }
+
+  function editarAprobadorCuenta(idx) {
+    abrirModalEditarCuenta(idx);
+  }
+
+  function usarAdminPrincipalEnModal() {
+    const waEl = document.getElementById('to-ec-wa-aprob');
+    const respEl = document.getElementById('to-ec-responsable');
+    if (waEl) waEl.value = '';
+    if (respEl) respEl.value = '';
+  }
+
+  function cerrarModalEditarCuenta() {
+    StoreState.editCuentaIdx = -1;
+    const m = document.getElementById('to-modal-cuenta');
+    if (m) {
+      m.classList.add('hidden');
+      m.style.display = 'none';
+    }
+  }
+
+  function guardarEdicionCuenta() {
+    const idx = StoreState.editCuentaIdx;
+    const c = (StoreState.config.cuentas || [])[idx];
+    if (!c) return cerrarModalEditarCuenta();
+
+    const showErr = (msg) => {
+      const box = document.getElementById('to-ec-error');
+      if (box) { box.textContent = msg; box.classList.remove('hidden'); }
+      else window.showT(msg, true);
+    };
+
+    const tipo = document.getElementById('to-ec-tipo')?.value || 'Banco Local';
+    const entidad = (document.getElementById('to-ec-entidad')?.value || '').trim();
+    const tipoCuenta = (document.getElementById('to-ec-tipocuenta')?.value || '').trim();
+    const numero = (document.getElementById('to-ec-numero')?.value || '').trim();
+    const titular = (document.getElementById('to-ec-titular')?.value || '').trim();
+    const identificacion = (document.getElementById('to-ec-id')?.value || '').trim();
+    const link = (document.getElementById('to-ec-link')?.value || '').trim();
+    const nota = (document.getElementById('to-ec-nota')?.value || '').trim();
+
+    if (!entidad) return showErr('Ingresa el nombre del banco o método de pago.');
+    if (!numero && !link) return showErr('Ingresa el número de cuenta, correo o enlace de pago.');
+
+    let waClean = c.whatsappAprobador || '';
     let respClean = c.responsable || '';
-    if (waClean) {
-      const respIn = prompt(`Alias / nombre del responsable de esta cuenta (Ej: Carlos - ${c.entidad}):`, respClean || c.titular || '');
-      if (respIn !== null) respClean = String(respIn).trim();
-    } else {
-      respClean = '';
+    if (hasMultiAprobador()) {
+      waClean = (document.getElementById('to-ec-wa-aprob')?.value || '').replace(/\D/g, '');
+      if (waClean && (waClean.length < 10 || waClean.length > 15)) {
+        return showErr('WhatsApp de aprobador inválido. Incluye código de país (10 a 15 dígitos, ej: 593984885933).');
+      }
+      respClean = waClean ? (document.getElementById('to-ec-responsable')?.value || '').trim() : '';
     }
-    c.whatsappAprobador = waClean;
-    c.responsable = respClean;
+
+    StoreState.config.cuentas[idx] = Object.assign({}, c, {
+      tipo,
+      entidad,
+      tipoCuenta: tipo === 'PayPal' ? '' : tipoCuenta,
+      numero,
+      titular,
+      identificacion: tipo === 'PayPal' ? '' : identificacion,
+      link,
+      nota,
+      whatsappAprobador: waClean,
+      responsable: respClean
+    });
+
+    cerrarModalEditarCuenta();
     renderListaCuentas();
     guardarConfig(false);
   }
@@ -896,6 +1132,11 @@
     agregarCuentaLista,
     eliminarCuenta,
     editarAprobadorCuenta,
+    abrirModalEditarCuenta,
+    cerrarModalEditarCuenta,
+    guardarEdicionCuenta,
+    usarAdminPrincipalEnModal,
+    adaptarCamposTipoCuenta,
     verComprobante,
     cerrarModalComprobante,
     aprobarPedido,
