@@ -1383,6 +1383,10 @@
                         <input type="checkbox" id="sa-p-tienda" checked>
                         <span class="font-bold text-emerald-900">🛒 Tienda Online Pública (Ventas con comprobante)</span>
                     </label>
+                    <label class="col-span-2 flex items-center gap-2.5 bg-indigo-50/70 hover:bg-indigo-50 p-2.5 rounded-xl border border-indigo-200 cursor-pointer transition">
+                        <input type="checkbox" id="sa-p-multi-aprob">
+                        <span class="font-bold text-indigo-900">👥 Multi-Cuenta y Multi-Aprobador (Plus)</span>
+                    </label>
                 </div>
 
                 <button onclick="crearOrganizacionSaaS()" id="btn-crear-org" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black h-12 rounded-2xl shadow-md active:scale-95 transition flex items-center justify-center gap-2 text-sm">
@@ -1775,6 +1779,9 @@
                 <label class="flex items-center gap-2.5 bg-emerald-50/70 p-2.5 rounded-xl font-bold text-emerald-900 border border-emerald-200 cursor-pointer">
                     <input type="checkbox" id="ep-tienda"> 🛒 Permite Tienda Online Pública
                 </label>
+                <label class="flex items-center gap-2.5 bg-indigo-50/70 p-2.5 rounded-xl font-bold text-indigo-900 border border-indigo-200 cursor-pointer">
+                    <input type="checkbox" id="ep-multi-aprob"> 👥 Permite Multi-Cuenta y Multi-Aprobador (Plus)
+                </label>
             </div>
 
             <div class="flex gap-2">
@@ -1883,10 +1890,9 @@
         </div>
     </div>
 
-    <script src="./app.js?v=4"></script>
-    <script src="./api.js?v=1"></script>
+    <script src="./app.js?v=5"></script>
+    <script src="./tienda-online.js?v=3"></script>
     <script src="./imprenta.js?v=1797865918423"></script>
     <script src="./verificador.js?v=1797865918423"></script>
-    <script src="./tienda-online.js?v=1797865918423"></script>
 </body>
 </html>

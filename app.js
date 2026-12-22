@@ -218,6 +218,7 @@ function aplicarPresetPlan(tipo) {
     document.getElementById('sa-p-anular').checked = false;
     document.getElementById('sa-p-fisicos').checked = false;
     if (document.getElementById('sa-p-tienda')) document.getElementById('sa-p-tienda').checked = false;
+    if (document.getElementById('sa-p-multi-aprob')) document.getElementById('sa-p-multi-aprob').checked = false;
   } else if (tipo === 'pro') {
     document.getElementById('sa-p-maxvend').value = 20;
     document.getElementById('sa-p-maxcart').value = 2000;
@@ -226,6 +227,7 @@ function aplicarPresetPlan(tipo) {
     document.getElementById('sa-p-anular').checked = true;
     document.getElementById('sa-p-fisicos').checked = true;
     if (document.getElementById('sa-p-tienda')) document.getElementById('sa-p-tienda').checked = true;
+    if (document.getElementById('sa-p-multi-aprob')) document.getElementById('sa-p-multi-aprob').checked = false;
   } else {
     document.getElementById('sa-p-maxvend').value = 100;
     document.getElementById('sa-p-maxcart').value = 6000;
@@ -234,6 +236,7 @@ function aplicarPresetPlan(tipo) {
     document.getElementById('sa-p-anular').checked = true;
     document.getElementById('sa-p-fisicos').checked = true;
     if (document.getElementById('sa-p-tienda')) document.getElementById('sa-p-tienda').checked = true;
+    if (document.getElementById('sa-p-multi-aprob')) document.getElementById('sa-p-multi-aprob').checked = true;
   }
 }
 
@@ -632,6 +635,7 @@ async function crearOrganizacionSaaS() {
       permiteAnular: document.getElementById('sa-p-anular').checked,
       permiteFisicos: document.getElementById('sa-p-fisicos').checked,
       permiteTiendaOnline: Boolean(document.getElementById('sa-p-tienda')?.checked),
+      permiteMultiAprobador: Boolean(document.getElementById('sa-p-multi-aprob')?.checked),
       maxVendedores: parseInt(document.getElementById('sa-p-maxvend').value) || 15,
       maxCartonesEvento: parseInt(document.getElementById('sa-p-maxcart').value) || 1500
     }
@@ -723,6 +727,7 @@ function renderOrganizacionesSaaS() {
             <span class="px-1.5 py-0.5 rounded ${p.usaBilletera !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-400'}">💰 Saldo</span>
             <span class="px-1.5 py-0.5 rounded ${p.usaVerificador !== false ? 'bg-purple-50 text-purple-700' : 'bg-gray-100 text-gray-400'}">🎱 Verif.</span>
             <span class="px-1.5 py-0.5 rounded ${p.permiteTiendaOnline === true ? 'bg-teal-50 text-teal-700' : 'bg-gray-100 text-gray-400'}">🛒 Tienda</span>
+            <span class="px-1.5 py-0.5 rounded ${p.permiteMultiAprobador === true ? 'bg-indigo-50 text-indigo-700' : 'bg-gray-100 text-gray-400'}">👥 Multi-Aprob</span>
           </div>
         </div>
         <div class="flex items-center gap-1.5 flex-shrink-0">
@@ -920,6 +925,7 @@ function abrirModalEditarPlan(idx) {
   document.getElementById('ep-anular').checked = p.permiteAnular !== false;
   document.getElementById('ep-fisicos').checked = p.permiteFisicos !== false;
   if (document.getElementById('ep-tienda')) document.getElementById('ep-tienda').checked = p.permiteTiendaOnline === true;
+  if (document.getElementById('ep-multi-aprob')) document.getElementById('ep-multi-aprob').checked = p.permiteMultiAprobador === true;
   document.getElementById('ep-maxvend').value = p.maxVendedores || 15;
   document.getElementById('ep-maxcart').value = p.maxCartonesEvento || 1500;
 
@@ -942,6 +948,7 @@ async function guardarEdicionPlanSaaS() {
     permiteAnular: document.getElementById('ep-anular').checked,
     permiteFisicos: document.getElementById('ep-fisicos').checked,
     permiteTiendaOnline: Boolean(document.getElementById('ep-tienda')?.checked),
+    permiteMultiAprobador: Boolean(document.getElementById('ep-multi-aprob')?.checked),
     maxVendedores: parseInt(document.getElementById('ep-maxvend').value) || 15,
     maxCartonesEvento: parseInt(document.getElementById('ep-maxcart').value) || 1500
   };

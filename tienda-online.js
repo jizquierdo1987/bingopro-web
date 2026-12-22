@@ -8,6 +8,7 @@
       whatsappSoporte: '',
       instrucciones: 'Una vez verificado tu pago, recibirás tus cartones oficiales en PDF por WhatsApp.',
       permitirSuerte: true,
+      copiaAdminPrincipal: false,
       cuentas: []
     },
     pedidos: [],
@@ -20,6 +21,11 @@
       if (typeof App !== 'undefined' && App) return App;
     } catch (_) {}
     return window.App || null;
+  }
+
+  function hasMultiAprobador() {
+    const app = getAppRef();
+    return Boolean(app && app.org && app.org.permisos && app.org.permisos.permiteMultiAprobador === true);
   }
 
   function getTiendaPublicUrl() {
@@ -123,6 +129,7 @@
               </div>
             </div>
 
+            <div id="to-cuadre-cuentas" class="hidden"></div>
             <div id="to-lista-pedidos" class="space-y-3 max-h-[640px] overflow-y-auto pr-1">
               <div class="p-6 text-center text-xs text-gray-400">Cargando pedidos online...</div>
             </div>
@@ -169,6 +176,16 @@
                 </div>
                 <input type="url" id="to-nc-link" placeholder="Link de pago opcional (Ej: https://paypal.me/...)" class="!mb-0 !h-9 text-xs bg-white">
                 <input type="text" id="to-nc-nota" placeholder="Nota corta opcional (Ej: Enviar captura legible)" class="!mb-0 !h-9 text-xs bg-white">
+                <div id="to-nc-multi-box" class="hidden p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1.5">
+                  <div class="text-[10px] font-black uppercase text-emerald-800 flex items-center gap-1">
+                    <i class="fa-solid fa-user-shield"></i> Aprobador WhatsApp de esta cuenta (Plus)
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <input type="tel" id="to-nc-wa-aprob" placeholder="WhatsApp ej: 59398..." class="!mb-0 !h-9 text-xs font-mono font-bold bg-white">
+                    <input type="text" id="to-nc-responsable" placeholder="Alias / Tesorero (Ej: Carlos)" class="!mb-0 !h-9 text-xs bg-white">
+                  </div>
+                  <div class="text-[10px] text-emerald-700">Si lo dejas vacío, los comprobantes de esta cuenta se enviarán al Administrador Principal.</div>
+                </div>
                 <div class="flex gap-2 pt-1">
                   <button type="button" onclick="window.BingoTiendaOnline.toggleFormNuevaCuenta(false)" class="flex-1 h-9 rounded-xl bg-white border border-gray-300 text-gray-700 font-bold text-xs">Cancelar</button>
                   <button type="button" onclick="window.BingoTiendaOnline.agregarCuentaLista()" class="flex-1 h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs">Agregar a lista</button>
@@ -200,6 +217,13 @@
                 <span>🍀 Permitir elegir N° de la Suerte</span>
                 <input type="checkbox" id="to-cfg-suerte" checked>
               </label>
+              <label id="to-cfg-copia-wrap" class="hidden flex items-center justify-between bg-emerald-50 p-2.5 rounded-xl border border-emerald-200 text-xs font-bold text-emerald-900 cursor-pointer">
+                <span>📩 Copia al Admin Principal cuando otro aprobador reciba un comprobante</span>
+                <input type="checkbox" id="to-cfg-copia-admin">
+              </label>
+              <div id="to-multi-upsell" class="hidden p-2.5 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-[11px] text-slate-600">
+                <i class="fa-solid fa-users-gear text-indigo-500 mr-1"></i> <b>Plus Multi-Aprobador:</b> solicita al administrador de la plataforma activar este complemento para asignar un WhatsApp aprobador distinto a cada cuenta bancaria.
+              </div>
             </div>
           </div>
         </div>
@@ -290,6 +314,16 @@
     if (document.getElementById('to-cfg-subtitulo')) document.getElementById('to-cfg-subtitulo').value = c.subtitulo || '';
     if (document.getElementById('to-cfg-instrucciones')) document.getElementById('to-cfg-instrucciones').value = c.instrucciones || '';
     if (document.getElementById('to-cfg-suerte')) document.getElementById('to-cfg-suerte').checked = c.permitirSuerte !== false;
+    const multiOn = hasMultiAprobador();
+    const multiBox = document.getElementById('to-nc-multi-box');
+    const copiaWrap = document.getElementById('to-cfg-copia-wrap');
+    const upsellBox = document.getElementById('to-multi-upsell');
+    if (multiBox) multiBox.classList.toggle('hidden', !multiOn);
+    if (copiaWrap) copiaWrap.classList.toggle('hidden', !multiOn);
+    if (upsellBox) upsellBox.classList.toggle('hidden', multiOn);
+    if (document.getElementById('to-cfg-copia-admin')) {
+      document.getElementById('to-cfg-copia-admin').checked = Boolean(c.copiaAdminPrincipal);
+    }
     renderListaCuentas();
   }
 
@@ -301,7 +335,16 @@
       cont.innerHTML = '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-800 text-center">Aún no has agregado cuentas bancarias ni PayPal.</div>';
       return;
     }
-    cont.innerHTML = cuentas.map((c, idx) => `
+    const multiOn = hasMultiAprobador();
+    cont.innerHTML = cuentas.map((c, idx) => {
+      const waApr = String(c.whatsappAprobador || '').replace(/\D/g, '');
+      const resp = String(c.responsable || '').trim();
+      const badgeApr = multiOn
+        ? (waApr
+          ? `<div class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-900 text-[10px] font-bold"><i class="fa-brands fa-whatsapp"></i> Aprobador: ${escHtml(resp || 'Co-Admin')} (+${escHtml(waApr)})</div>`
+          : `<div class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-200 text-slate-700 text-[10px] font-bold"><i class="fa-solid fa-user-tie"></i> Aprobador: Admin Principal</div>`)
+        : '';
+      return `
       <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-2">
         <div class="text-xs min-w-0">
           <div class="font-black text-gray-900">${escHtml(c.entidad)} <span class="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">${escHtml(c.tipo)}</span></div>
@@ -310,10 +353,14 @@
           </div>
           ${c.titular ? `<div class="text-[11px] text-gray-500">Titular: ${escHtml(c.titular)}${c.identificacion ? ' · ID: ' + escHtml(c.identificacion) : ''}</div>` : ''}
           ${c.link ? `<div class="text-[10px] text-blue-600 truncate">${escHtml(c.link)}</div>` : ''}
+          ${badgeApr}
         </div>
-        <button type="button" onclick="window.BingoTiendaOnline.eliminarCuenta(${idx})" class="w-8 h-8 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs shrink-0"><i class="fa-solid fa-trash-can"></i></button>
-      </div>
-    `).join('');
+        <div class="flex flex-col gap-1 shrink-0">
+          ${multiOn ? `<button type="button" onclick="window.BingoTiendaOnline.editarAprobadorCuenta(${idx})" class="w-8 h-8 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs" title="Asignar / cambiar aprobador WhatsApp"><i class="fa-solid fa-user-pen"></i></button>` : ''}
+          <button type="button" onclick="window.BingoTiendaOnline.eliminarCuenta(${idx})" class="w-8 h-8 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs" title="Eliminar cuenta"><i class="fa-solid fa-trash-can"></i></button>
+        </div>
+      </div>`;
+    }).join('');
   }
 
   function toggleFormNuevaCuenta(forceState) {
@@ -339,10 +386,12 @@
       titular: (document.getElementById('to-nc-titular')?.value || '').trim(),
       identificacion: (document.getElementById('to-nc-id')?.value || '').trim(),
       link: link,
-      nota: (document.getElementById('to-nc-nota')?.value || '').trim()
+      nota: (document.getElementById('to-nc-nota')?.value || '').trim(),
+      whatsappAprobador: hasMultiAprobador() ? (document.getElementById('to-nc-wa-aprob')?.value || '').replace(/\D/g, '') : '',
+      responsable: hasMultiAprobador() ? (document.getElementById('to-nc-responsable')?.value || '').trim() : ''
     });
 
-    ['to-nc-entidad', 'to-nc-tipocuenta', 'to-nc-numero', 'to-nc-titular', 'to-nc-id', 'to-nc-link', 'to-nc-nota'].forEach(id => {
+    ['to-nc-entidad', 'to-nc-tipocuenta', 'to-nc-numero', 'to-nc-titular', 'to-nc-id', 'to-nc-link', 'to-nc-nota', 'to-nc-wa-aprob', 'to-nc-responsable'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.value = '';
     });
@@ -357,6 +406,32 @@
     guardarConfig(false);
   }
 
+  function editarAprobadorCuenta(idx) {
+    if (!hasMultiAprobador()) return;
+    const c = (StoreState.config.cuentas || [])[idx];
+    if (!c) return;
+    const waIn = prompt(
+      `WhatsApp del aprobador para ${c.entidad} (${c.numero || c.titular}) con código de país (ej: 593984885933).\nDéjalo vacío para usar el Administrador Principal:`,
+      c.whatsappAprobador || ''
+    );
+    if (waIn === null) return;
+    const waClean = String(waIn).replace(/\D/g, '');
+    if (waClean && (waClean.length < 10 || waClean.length > 15)) {
+      return window.showT('Número WhatsApp inválido. Incluye código de país (10 a 15 dígitos).', true);
+    }
+    let respClean = c.responsable || '';
+    if (waClean) {
+      const respIn = prompt(`Alias / nombre del responsable de esta cuenta (Ej: Carlos - ${c.entidad}):`, respClean || c.titular || '');
+      if (respIn !== null) respClean = String(respIn).trim();
+    } else {
+      respClean = '';
+    }
+    c.whatsappAprobador = waClean;
+    c.responsable = respClean;
+    renderListaCuentas();
+    guardarConfig(false);
+  }
+
   async function guardarConfig(esToggleRapido = false) {
     StoreState.config.activa = Boolean(document.getElementById('to-cfg-activa')?.checked);
     StoreState.config.whatsappSoporte = (document.getElementById('to-cfg-wa')?.value || '').replace(/\D/g, '');
@@ -364,6 +439,9 @@
     StoreState.config.subtitulo = (document.getElementById('to-cfg-subtitulo')?.value || '').trim();
     StoreState.config.instrucciones = (document.getElementById('to-cfg-instrucciones')?.value || '').trim();
     StoreState.config.permitirSuerte = document.getElementById('to-cfg-suerte')?.checked !== false;
+    if (hasMultiAprobador()) {
+      StoreState.config.copiaAdminPrincipal = Boolean(document.getElementById('to-cfg-copia-admin')?.checked);
+    }
 
     if (StoreState.config.activa && StoreState.config.cuentas.length === 0) {
       window.showT('Agrega al menos una cuenta bancaria o PayPal antes de activar tu tienda.', true);
@@ -428,7 +506,37 @@
     renderPedidos();
   }
 
+  function renderCuadreCuentas() {
+    const box = document.getElementById('to-cuadre-cuentas');
+    if (!box) return;
+    const aprobados = (StoreState.pedidos || []).filter(p => p.estado === 'APROBADO');
+    if (!hasMultiAprobador() || aprobados.length === 0) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+    const mon = typeof window.getMonedaActiva === 'function' ? window.getMonedaActiva() : '$';
+    const byKey = {};
+    aprobados.forEach(p => {
+      const ctaObj = (StoreState.config.cuentas || []).find(c => c.id && c.id === p.cuentaId);
+      const label = ctaObj
+        ? `${ctaObj.entidad}${ctaObj.responsable ? ' · ' + ctaObj.responsable : (ctaObj.titular ? ' · ' + ctaObj.titular : '')}`
+        : (p.metodoPago || 'Sin cuenta');
+      if (!byKey[label]) byKey[label] = { count: 0, total: 0 };
+      byKey[label].count += 1;
+      byKey[label].total += Number(p.montoEsperado || 0);
+    });
+    const pills = Object.keys(byKey).map(k => `
+      <div class="px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px]">
+        <div class="font-black text-emerald-900 truncate max-w-[180px]">${escHtml(k)}</div>
+        <div class="text-emerald-700 font-bold">${mon}${byKey[k].total.toFixed(2)} <span class="font-normal">(${byKey[k].count} aprob.)</span></div>
+      </div>`).join('');
+    box.className = 'p-2.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5';
+    box.innerHTML = `<div class="text-[10px] font-black uppercase text-slate-600"><i class="fa-solid fa-scale-balanced text-emerald-600 mr-1"></i>Cuadre rápido por cuenta (Aprobados)</div><div class="flex flex-wrap gap-1.5">${pills}</div>`;
+  }
+
   function renderPedidos() {
+    renderCuadreCuentas();
     const cont = document.getElementById('to-lista-pedidos');
     if (!cont) return;
     const f = StoreState.filtroEstado;
@@ -513,6 +621,8 @@
           <div class="bg-white rounded-xl border border-slate-200 p-2.5 text-[11px] space-y-1">
             <div class="flex justify-between gap-2"><span class="text-gray-500 font-semibold">Sorteo:</span><span class="font-bold text-gray-800">${escHtml(p.fechaBingo)}</span></div>
             <div class="flex justify-between gap-2"><span class="text-gray-500 font-semibold">Pago:</span><span class="font-bold text-gray-800">${escHtml(p.metodoPago)}${p.referenciaPago ? ' · Ref: ' + escHtml(p.referenciaPago) : ''}</span></div>
+            ${p.aprobadorWhatsapp ? `<div class="flex justify-between gap-2"><span class="text-emerald-700 font-semibold">Aprobador asignado:</span><span class="font-mono font-bold text-emerald-800">+${escHtml(p.aprobadorWhatsapp)}</span></div>` : ''}
+            ${p.revisadoPor ? `<div class="flex justify-between gap-2"><span class="text-gray-500 font-semibold">Revisado por:</span><span class="font-bold text-slate-700">${escHtml(p.revisadoPor)}${p.fechaRevision ? ' · ' + escHtml(p.fechaRevision) : ''}</span></div>` : ''}
             ${p.numerosSuerte ? `<div class="flex justify-between gap-2"><span class="text-amber-700 font-bold">🍀 Suerte:</span><span class="font-black text-amber-800">${escHtml(p.numerosSuerte)}</span></div>` : ''}
             ${(p.fileIdComprobante || p.urlComprobante) ? `
               <div class="pt-1.5">
@@ -785,6 +895,7 @@
     toggleFormNuevaCuenta,
     agregarCuentaLista,
     eliminarCuenta,
+    editarAprobadorCuenta,
     verComprobante,
     cerrarModalComprobante,
     aprobarPedido,
